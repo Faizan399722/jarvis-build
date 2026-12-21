@@ -1,0 +1,2 @@
+# Optional web search client. JARVIS also has a keyless HTML fallback.
+duckduckgo-search>=6.0

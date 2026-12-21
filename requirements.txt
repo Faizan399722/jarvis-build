@@ -1,0 +1,6 @@
+# JARVIS runs with ZERO third-party packages (Python standard library only).
+# These are RECOMMENDED optional upgrades, not hard requirements:
+pywebview>=5.0     # HTML interface (Command Center / Command Layer / AI OS); without it the Tkinter UI is used
+psutil>=5.9        # real CPU/process telemetry (a ctypes fallback is built in)
+pillow>=10.0       # screenshots and image editing
+pyttsx3>=2.90      # richer text-to-speech (Windows SAPI fallback is built in)

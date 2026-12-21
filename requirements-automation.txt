@@ -1,0 +1,4 @@
+# Approved mouse/keyboard automation and OCR of screenshots.
+# OCR also needs the Tesseract binary (https://github.com/tesseract-ocr/tesseract).
+pyautogui>=0.9.54
+pytesseract>=0.3.10

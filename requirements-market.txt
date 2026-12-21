@@ -1,0 +1,3 @@
+# Historical/delayed market data. Without it, JARVIS clearly labels
+# its synthetic illustrative series and never claims live prices.
+yfinance>=0.2.40

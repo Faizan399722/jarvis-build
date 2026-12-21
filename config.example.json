@@ -1,0 +1,98 @@
+{
+  "general": {
+    "assistant_name": "J.A.R.V.I.S.",
+    "mode": "assistant",
+    "start_minimized": false,
+    "theme": "arc_reactor"
+  },
+  "ai": {
+    "ollama_url": "http://127.0.0.1:11434",
+    "model": "qwen2.5:3b",
+    "fallback_model": "qwen2.5:0.5b",
+    "timeout_seconds": 60,
+    "temperature": 0.3,
+    "max_tokens": 512,
+    "use_local_rules_when_offline": true,
+    "context_messages": 8,
+    "api": {
+      "enabled": true,
+      "provider": "openrouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "api_key": "",
+      "timeout_seconds": 60,
+      "first_token_timeout_seconds": 25,
+      "fallbacks": [
+        {
+          "provider": "gemini",
+          "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+          "model": "gemma-4-31b-it",
+          "api_key": ""
+        },
+        {
+          "provider": "groq",
+          "base_url": "https://api.groq.com/openai/v1",
+          "model": "openai/gpt-oss-120b",
+          "api_key": ""
+        }
+      ]
+    }
+  },
+  "voice": {
+    "enabled": true,
+    "wake_word": "jarvis",
+    "continuous_listening": false,
+    "stt_engine": "vosk",
+    "vosk_model_path": "models/vosk-model-small-en-us-0.15",
+    "speech_rate": 170,
+    "speech_volume": 0.9,
+    "speak_responses": true,
+    "mic_device": null,
+    "elevenlabs": {
+      "enabled": true,
+      "api_key": "",
+      "voice_id": "ZoiZ8fuDWInAcwPXaVeq",
+      "model_id": "eleven_flash_v2_5",
+      "stability": 0.5,
+      "similarity_boost": 0.75,
+      "timeout_seconds": 30
+    }
+  },
+  "security": {
+    "require_confirmation_destructive": true,
+    "require_confirmation_software": true,
+    "require_confirmation_settings": true,
+    "allowlist_apps": [
+      "notepad.exe",
+      "calc.exe",
+      "explorer.exe",
+      "code.exe",
+      "chrome.exe",
+      "msedge.exe",
+      "firefox.exe",
+      "mspaint.exe",
+      "cmd.exe",
+      "powershell.exe"
+    ],
+    "blocked_paths": [
+      "C:\\Windows\\System32",
+      "C:\\Program Files"
+    ],
+    "allowed_roots": [],
+    "screenshot_privacy_confirm": true,
+    "log_everything": true
+  },
+  "agent": {
+    "max_steps": 8,
+    "auto_select_agent": true,
+    "step_timeout_seconds": 90
+  },
+  "memory": {
+    "db_path": "data/jarvis.db",
+    "auto_remember_preferences": true
+  },
+  "markets": {
+    "paper_trading": true,
+    "data_note": "Market data may be delayed or historical. Never real trades."
+  }
+}
