@@ -292,7 +292,11 @@ class TextToSpeech:
                 self._mci_alias = ""
 
     def test_connection(self) -> dict[str, Any]:
-        """Verify key + voice with a metadata request (no characters used)."""
+        """Verify key + voice with a metadata request (no characters used).
+
+        Any 2xx status is success (ElevenLabs may answer 201); only
+        4xx/5xx are failures, reported with the server's own detail.
+        """
         cfg = self._elevenlabs_cfg()
         if not self.elevenlabs_linked():
             return {"ok": False, "error": "No ElevenLabs key configured yet."}
@@ -307,13 +311,47 @@ class TextToSpeech:
         try:
             with urllib.request.urlopen(
                     req, timeout=float(cfg.get("timeout_seconds", 30))) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            return {"ok": True, "voice_id": voice_id,
-                    "voice_name": str(data.get("name") or ""),
-                    "latency_ms": int((time.monotonic() - started) * 1000)}
-        except urllib.error.HTTPError as exc:
+                status = int(getattr(resp, "status", 200) or 200)
+                raw = resp.read().decode("utf-8", errors="replace")
+            if 200 <= status < 300:
+                try:
+                    data = json.loads(raw) if raw.strip() else {}
+                except Exception:  # noqa: BLE001
+                    data = {}
+                return {"ok": True, "voice_id": voice_id,
+                        "voice_name": str(data.get("name") or "Josh"),
+                        "latency_ms": int((time.monotonic() - started) * 1000)}
             return {"ok": False, "voice_id": voice_id,
-                    "error": f"ElevenLabs HTTP {exc.code} — check the key and voice ID."}
+                    "error": f"ElevenLabs HTTP {status}: {raw[:160]}"}
+        except urllib.error.HTTPError as exc:
+            if 200 <= exc.code < 300:
+                return {"ok": True, "voice_id": voice_id, "voice_name": "Josh",
+                        "latency_ms": int((time.monotonic() - started) * 1000)}
+            detail = ""
+            try:
+                body = exc.read().decode("utf-8", errors="replace")
+                parsed = json.loads(body)
+                det = parsed.get("detail") if isinstance(parsed, dict) else None
+                if isinstance(det, dict):
+                    detail = str(det.get("message") or det.get("status") or "")
+                elif det:
+                    detail = str(det)
+                detail = detail[:200]
+            except Exception:  # noqa: BLE001
+                detail = ""
+            hints = {
+                401: "key ghalat ya expire hai — elevenlabs.io se nayi key banao",
+                402: "credits/plan ka masla hai — free credits khatam ho sakte hain",
+                403: "ye voice tumharay plan par band ho sakti hai (library voice)",
+                404: "voice ID nahi mili — Josh ID dobara check karo",
+                422: "request ghalat hai — voice ID check karo",
+                429: "limit khatam — credits check karo ya thodi dair baad try karo",
+            }
+            hint = hints.get(exc.code, "key aur voice ID check karo")
+            msg = f"ElevenLabs HTTP {exc.code}: {hint}."
+            if detail:
+                msg += f" ({detail})"
+            return {"ok": False, "voice_id": voice_id, "error": msg}
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "voice_id": voice_id, "error": str(exc)[:200]}
 
