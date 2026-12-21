@@ -6,7 +6,11 @@ import json
 import threading
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from .paths import app_root
+
+# Next to JARVIS.exe when frozen (keys must survive restarts);
+# project root when running from source.
+ROOT = app_root()
 CONFIG_PATH = ROOT / "config.json"
 
 DEFAULT_CONFIG = {
@@ -27,8 +31,11 @@ DEFAULT_CONFIG = {
         "context_messages": 8,
         # Cloud API brain (OpenAI-compatible). Paste your OWN key into
         # config.json on your PC only — never share it, never commit it.
-        # Free keys: openrouter.ai/keys · aistudio.google.com/apikey ·
-        # console.groq.com/keys. Empty api_key = API brain off.
+        # FREE keys: openrouter.ai/keys · aistudio.google.com/apikey ·
+        # console.groq.com/keys. PAID presets also exist (OpenAI/ChatGPT,
+        # Claude, Grok, DeepSeek, Perplexity) — attach any of them in
+        # Settings (⚙). Copilot/Meta AI have no public API.
+        # Empty api_key = that provider is not attached.
         "api": {
             "enabled": True,
             "provider": "openrouter",
@@ -48,6 +55,36 @@ DEFAULT_CONFIG = {
                     "provider": "groq",
                     "base_url": "https://api.groq.com/openai/v1",
                     "model": "openai/gpt-oss-120b",
+                    "api_key": "",
+                },
+                {   # PAID — key: platform.openai.com/api-keys
+                    "provider": "openai",
+                    "base_url": "https://api.openai.com/v1",
+                    "model": "gpt-4o-mini",
+                    "api_key": "",
+                },
+                {   # PAID — key: console.anthropic.com
+                    "provider": "anthropic",
+                    "base_url": "https://api.anthropic.com/v1/",
+                    "model": "claude-haiku-4-5",
+                    "api_key": "",
+                },
+                {   # PAID — key: console.x.ai
+                    "provider": "xai",
+                    "base_url": "https://api.x.ai/v1",
+                    "model": "grok-4.3",
+                    "api_key": "",
+                },
+                {   # PAID, cheap — key: platform.deepseek.com
+                    "provider": "deepseek",
+                    "base_url": "https://api.deepseek.com/v1",
+                    "model": "deepseek-chat",
+                    "api_key": "",
+                },
+                {   # PAID, search-grounded — key: perplexity.ai/settings/api
+                    "provider": "perplexity",
+                    "base_url": "https://api.perplexity.ai",
+                    "model": "sonar",
                     "api_key": "",
                 },
             ],
@@ -75,6 +112,15 @@ DEFAULT_CONFIG = {
             "similarity_boost": 0.75,
             "timeout_seconds": 30,
         },
+    },
+    # Free messaging to Faizan's own phone (all optional, off until filled):
+    # WhatsApp via CallMeBot (own number, text only), Telegram bot
+    # (two-way, token from @BotFather), ntfy phone notifications.
+    # Secrets stay in config.json on this PC only.
+    "messaging": {
+        "whatsapp": {"enabled": True, "phone": "", "api_key": ""},
+        "telegram": {"enabled": True, "bot_token": "", "chat_id": ""},
+        "ntfy": {"enabled": True, "topic": "", "server": "https://ntfy.sh"},
     },
     "security": {
         "require_confirmation_destructive": True,

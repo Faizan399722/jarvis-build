@@ -11,7 +11,10 @@ from typing import Callable
 from ..config import Config
 from ..state import State
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from ..paths import app_root
+
+# Vosk model folder sits next to JARVIS.exe (or in the project root).
+ROOT = app_root()
 
 
 class VoiceListener:

@@ -205,6 +205,20 @@ class TextToSpeech:
             raise RuntimeError("empty audio response")
         return audio
 
+    def synthesize(self, text: str) -> bytes | None:
+        """ElevenLabs MP3 bytes for ``text`` (e.g. Telegram voice note).
+
+        Returns None when ElevenLabs is not configured or fails — callers
+        fall back to text. Does not play anything on this PC."""
+        if not text or not self.elevenlabs_linked():
+            return None
+        try:
+            return self._fetch_elevenlabs_audio(text, self._generation)
+        except Exception as exc:  # noqa: BLE001
+            self.state.emit("log", level="warning",
+                            message=f"ElevenLabs synthesize failed: {exc}")
+            return None
+
     def _elevenlabs_speak(self, text: str, generation: int) -> None:
         audio = self._fetch_elevenlabs_audio(text, generation)
         if generation != self._generation or self._stop.is_set():

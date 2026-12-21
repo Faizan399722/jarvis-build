@@ -7,6 +7,7 @@ import time
 from typing import Any
 
 from .ai.brain import Brain
+from .paths import app_root
 from .db import Database
 from .state import State
 
@@ -87,8 +88,7 @@ class CalendarManager:
 
     def export_ics(self, path: str = "") -> str:
         from pathlib import Path
-        root = Path(__file__).resolve().parent.parent.parent
-        path = path or str(root / "calendar.ics")
+        path = path or str(app_root() / "calendar.ics")
         lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//JARVIS//Local Calendar//EN"]
         for ev in self.events(upcoming_only=False):
             start = datetime.datetime.fromtimestamp(ev["start_time"]).strftime("%Y%m%dT%H%M%S")

@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. — Ultimate AI Assistant
 
-**Just A Rather Very Intelligent System** — a local-first Windows desktop AI assistant built with Python and SQLite. Its brain can be a cloud API model you attach yourself (OpenRouter / Gemini / Groq, free tiers work), a local Ollama model (Qwen 2.5 3B with a smaller fallback), or the built-in offline rules engine. Voice can use ElevenLabs or the local Windows voice.
+**Just A Rather Very Intelligent System** — a local-first Windows desktop AI assistant built with Python and SQLite. Its brain can be a cloud API model you attach yourself (OpenRouter / Gemini / Groq free tiers, or paid ChatGPT / Claude / Grok / DeepSeek / Perplexity presets), a local Ollama model (Qwen 2.5 3B with a smaller fallback), or the built-in offline rules engine. Voice can use ElevenLabs or the local Windows voice.
 
 It is a real application: an AI brain, voice I/O, PC control, seven specialist agents, persistent memory, research, market/paper-trading, product hunting, media editing, marketing, calendar, and a self-improvement system with approval gates.
 
@@ -13,7 +13,7 @@ It is a real application: an AI brain, voice I/O, PC control, seven specialist a
   2. **AI Command Layer** — command stream, agent routing chips, multi-step task plan, output document, governance and usage panels, automation workflow strip.
   3. **JARVIS Core** — brain/model status, memory editor, agent runner, calendar + meetings, market & paper trading, configuration/security, decision logs and self-improvement.
 - **Runs with zero third-party packages**: `psutil`, `Pillow`, `pyttsx3`, `vosk`, `pyautogui`, `pytesseract`, `yfinance`, `duckduckgo-search` simply unlock extra features when installed.
-- **Attachable API brain**: paste a free OpenRouter, Gemini or Groq key in Settings (⚙) and JARVIS thinks with that model — replies stream in token by token. Routing: API primary → API fallbacks → local Ollama → offline rules. No key attached = fully local, exactly as before.
+- **Attachable API brain**: paste an API key in Settings (⚙) — free OpenRouter/Gemini/Groq, or paid ChatGPT (OpenAI), Claude, Grok (xAI), DeepSeek, Perplexity presets — and JARVIS thinks with that model, replies streaming token by token. Routing: API primary → API fallbacks → local Ollama → offline rules. No key attached = fully local, exactly as before. Copilot and Meta AI have no public API, so the HUD says so instead of offering a fake connect button (Meta Llama models work via OpenRouter/Groq).
 - **ElevenLabs voice (optional)**: paste an ElevenLabs key and JARVIS speaks with that voice (default voice ID `ZoiZ8fuDWInAcwPXaVeq`, changeable); without it, the local Windows voice is used.
 - **Offline rules engine**: core commands (system status, files, apps, screenshots, reminders, memory, market math, media routing) work without an LLM and never wait for one — deterministic commands execute instantly.
 - **Safe by default**: allowlists, confirmation dialogs for destructive/sensitive actions, emergency stop, activity log, backups, and no covert surveillance.
@@ -26,7 +26,7 @@ It is a real application: an AI brain, voice I/O, PC control, seven specialist a
 | Item | Needed? | Notes |
 |---|---|---|
 | Windows 10/11, Python 3.10+ | Yes | Tkinter ships with python.org installers |
-| API key (OpenRouter/Gemini/Groq) **or** Ollama + `qwen2.5:3b` | Recommended | Free tiers exist for all three APIs; Ollama is fully local/offline |
+| API key (see provider table below) **or** Ollama + `qwen2.5:3b` | Recommended | OpenRouter/Gemini/Groq have free tiers; ChatGPT/Claude/Grok/DeepSeek/Perplexity presets are paid; Ollama is fully local/offline |
 | `psutil`, `Pillow`, `pyttsx3` | Optional | Better telemetry, screenshots, TTS |
 | `vosk` + model, `sounddevice` | Optional | Offline wake word + speech recognition |
 | `pyautogui`, `pytesseract` + Tesseract | Optional | Mouse/keyboard automation, OCR |
@@ -58,7 +58,7 @@ Diagnostics:
 py main.py --check
 ```
 
-First launch creates `config.json` (from `config.example.json`) and `data/jarvis.db`.
+First launch creates `config.json` (from `config.example.json`) and `data/jarvis.db`. In the exe build both live **next to `JARVIS.exe`** (not in a temp folder), so your saved API keys, memory and tasks survive restarts — keep the exe in its own folder and back up `config.json` + `data/` together.
 
 ### Voice setup (offline STT)
 
@@ -67,16 +67,29 @@ First launch creates `config.json` (from `config.example.json`) and `data/jarvis
 3. Extract it to `models/vosk-model-small-en-us-0.15` (path is configurable).
 4. Enable the mic in the sidebar / header. Say **"Jarvis"**, then your command. Say "stop listening" to stop.
 
-### API brain setup (recommended — free)
+### API brain setup
 
-1. Get a free key from one (or all) of:
-   - **OpenRouter** — <https://openrouter.ai/keys> (default model `nvidia/nemotron-3-ultra-550b-a55b:free`)
-   - **Gemini** — <https://aistudio.google.com/apikey> (default model `gemma-4-31b-it`)
-   - **Groq** — <https://console.groq.com/keys> (default model `openai/gpt-oss-120b`)
-2. In the HUD press **⚙** (top right) or **LLM STATUS → ⚙ API keys**, paste the key, pick the **primary** brain, **Save settings**, then **Test connection**.
+Settings (⚙) has one-click presets for eight providers. Any of them can be the **primary** brain; the rest are automatic fallbacks.
+
+| Provider | Free or paid | Get a key | Default model |
+|---|---|---|---|
+| OpenRouter | **FREE** tier | <https://openrouter.ai/keys> | `nvidia/nemotron-3-ultra-550b-a55b:free` |
+| Gemini | **FREE** tier | <https://aistudio.google.com/apikey> | `gemma-4-31b-it` |
+| Groq | **FREE** tier | <https://console.groq.com/keys> | `openai/gpt-oss-120b` |
+| ChatGPT (OpenAI) | **PAID** | <https://platform.openai.com/api-keys> | `gpt-4o-mini` (cheap) |
+| Claude (Anthropic) | **PAID** | <https://console.anthropic.com> | `claude-haiku-4-5` (cheap/fast) |
+| Grok (xAI) | **PAID** | <https://console.x.ai> | `grok-4.3` |
+| DeepSeek | **PAID**, cheap | <https://platform.deepseek.com> | `deepseek-chat` |
+| Perplexity | **PAID** | <https://perplexity.ai/settings/api> | `sonar` (search-grounded answers) |
+| Copilot | **No public API** | — | Use OpenRouter instead |
+| Meta AI | **No public API** | — | Meta Llama via OpenRouter (`meta-llama/…`) or Groq |
+
+1. Get a key from the table (start with a free one — OpenRouter, Gemini or Groq).
+2. In the HUD press **⚙** (top right) or **LLM STATUS → ⚙ API keys**, paste the key into that provider's row, pick the **primary** brain, **Save settings**, then that row's **Test** button (it saves, then sends one tiny request to prove the key works).
 3. Keys are saved only into `config.json` on your PC (fields `ai.api.api_key` and `ai.api.fallbacks[].api_key`). **Never send your key in chat or commit `config.json`.** The HUD only ever shows a masked hint like `••••9876`.
 4. Routing order: primary API → fallback APIs → local Ollama → offline rules. If a provider is down or out of quota, JARVIS quietly tries the next brain and still answers.
-5. Any OpenAI-compatible endpoint can be used by editing `ai.api.provider/base_url/model` in `config.json` directly (provider `custom`).
+5. **One OpenRouter key, many brands:** OpenRouter also sells ChatGPT/Claude/Grok/DeepSeek/Llama models — set the OpenRouter model to e.g. `anthropic/claude-sonnet-4-5` or `meta-llama/llama-4-maverick:free` and the HUD chip honestly shows that brand as **VIA OPENROUTER** (those models need paid credit on OpenRouter unless the name ends in `:free`). A ChatGPT Plus / Claude Pro subscription does **not** include API credit — API keys are billed separately by each provider.
+6. Any other OpenAI-compatible endpoint can be used by editing `ai.api.provider/base_url/model` in `config.json` directly (provider `custom`); it survives Settings saves.
 
 **Free limits, plainly:** OpenRouter free (`:free`) models share about **50 requests/day** across all free models on one account. Gemini free quota is **per model** (each model has its own daily allowance, roughly a thousand-plus requests/day for Gemma models, far less for the biggest Flash models). Groq free tier is rate-limited per model per day. When a free quota runs out, JARVIS falls back to the next brain instead of failing. Deterministic commands (open app, system status, reminders…) never consume API quota.
 
@@ -87,6 +100,28 @@ First launch creates `config.json` (from `config.example.json`) and `data/jarvis
 3. The key lives in `config.json` field `voice.elevenlabs.api_key`, sent only to ElevenLabs. Default voice ID is `ZoiZ8fuDWInAcwPXaVeq` and model `eleven_flash_v2_5` (low latency); change `voice.elevenlabs.voice_id` in `config.json` for another voice.
 4. **Free tier honesty:** ElevenLabs free accounts get a limited character allowance per month (about ten minutes of speech). When it runs out or the network fails, JARVIS automatically falls back to the local Windows voice. Long replies are capped before synthesis to protect the allowance.
 5. "Stop speaking" interrupts ElevenLabs playback immediately.
+
+### Free messaging setup (optional): WhatsApp · Telegram · phone alerts
+
+Reminders/alerts go to every channel you set up, and you can command
+`whatsapp par bhejo: …`, `telegram par bhejo: …`,
+`phone par notification bhejo: …`. All three are free; secrets live only
+in `config.json` (`messaging.*`) and are masked everywhere else.
+
+1. **WhatsApp (CallMeBot, own number, text only):** see the current bot
+   number on <https://www.callmebot.com>, save it in contacts, WhatsApp it
+   `I allow callmebot to send me messages` — it replies with your API key.
+   HUD **⚙ Settings → Free Messaging** → your number (country code, no `+`)
+   + key → **Save** → **Test**. One-way: JARVIS can message you, replies
+   don't come back. No unofficial WhatsApp automation is used.
+2. **Telegram bot (two-way):** message **@BotFather** → `/newbot` → paste
+   the token in Settings → **Save**. Then send your bot `/start`; it
+   replies with your `chat_id` — paste that in Settings too. After that,
+   messaging the bot runs JARVIS commands and answers on Telegram (voice
+   notes when ElevenLabs is linked). Only your chat_id is answered.
+3. **Phone notifications (ntfy):** install the **ntfy** app, subscribe to
+   a hard-to-guess topic (anyone who knows the topic can read alerts),
+   paste the topic in Settings → **Save** → **Test**.
 
 ### Optional external tools
 

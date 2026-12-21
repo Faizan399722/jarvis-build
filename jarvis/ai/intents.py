@@ -16,6 +16,12 @@ def detect(text: str) -> dict[str, Any]:
     result: dict[str, Any] = {"intent": "conversation", "raw": t}
 
     patterns: list[tuple[str, str, Any]] = [
+        # Free messaging to Faizan's own phone (deterministic, no LLM).
+        ("send_whatsapp", r"\bwhatsapp\s+(?:par\s+|pe\s+|per\s+)?(?:message\s+)?(?:bhejo|bhej\s+do|bhej|send(?:\s+karo)?|kar\s+do)\s*[:\-]?\s*(.+)$", "text"),
+        ("send_whatsapp", r"\bsend\s+(?:a\s+)?(?:whatsapp\s+message|message\s+on\s+whatsapp)\s*[:\-]?\s*(.+)$", "text"),
+        ("send_telegram", r"\btelegram\s+(?:par\s+|pe\s+|per\s+)?(?:message\s+)?(?:bhejo|bhej\s+do|bhej|send(?:\s+karo)?|kar\s+do)\s*[:\-]?\s*(.+)$", "text"),
+        ("send_telegram", r"\bsend\s+(?:a\s+)?(?:telegram\s+message|message\s+on\s+telegram)\s*[:\-]?\s*(.+)$", "text"),
+        ("send_ntfy", r"\b(?:phone\s+(?:par\s+|pe\s+)?notification\s+(?:bhejo|bhej\s+do|send(?:\s+karo)?)|notification\s+(?:bhejo|bhej\s+do|send(?:\s+karo)?)|ntfy\s+(?:par\s+|pe\s+)?(?:bhejo|bhej\s+do|send(?:\s+karo)?))\s*[:\-]?\s*(.+)$", "text"),
         ("emergency_stop", r"\b(emergency stop|stop everything|kill all tasks|abort all)\b", None),
         ("cancel_task", r"\b(cancel|stop|abort)\s+(the\s+)?(current|active|running)?\s*task\b", None),
         ("system_status", r"\b(system status|system info|how is (the )?(pc|computer|system)|cpu|ram|memory usage|disk space|gpu)\b", None),
@@ -55,6 +61,7 @@ def detect(text: str) -> dict[str, Any]:
 
     # Order matters: more specific first.
     priority = [
+        "send_whatsapp", "send_telegram", "send_ntfy",
         "emergency_stop", "cancel_task", "stop_speaking", "toggle_mic", "set_mode",
         "system_status", "screenshot", "ocr_screen", "list_memory", "list_agents",
         "help", "delegate", "market_price", "market_analysis", "paper_trade",
@@ -63,10 +70,17 @@ def detect(text: str) -> dict[str, Any]:
         "create_folder", "delete_file", "open_folder", "open_file", "read_file",
         "run_command", "open_app", "mouse_click", "type_text", "remember", "forget",
     ]
-    by_name = {name: (pat, group) for name, pat, group in patterns}
+    by_name: dict[str, list[tuple[str, Any]]] = {}
+    for name, pat, group in patterns:
+        by_name.setdefault(name, []).append((pat, group))
     for name in priority:
-        pat, group = by_name[name]
-        m = re.search(pat, t, re.IGNORECASE)
+        m = None
+        group = None
+        for pat, grp in by_name[name]:
+            m = re.search(pat, t, re.IGNORECASE)
+            if m:
+                group = grp
+                break
         if not m:
             continue
         result["intent"] = name

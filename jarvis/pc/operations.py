@@ -37,7 +37,9 @@ try:
 except ImportError:  # pragma: no cover
     pytesseract = None  # type: ignore
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from ..paths import app_root
+
+ROOT = app_root()
 SCREENSHOT_DIR = ROOT / "screenshots"
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

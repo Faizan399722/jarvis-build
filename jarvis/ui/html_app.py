@@ -21,7 +21,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-HUD_PATH = Path(__file__).resolve().parent / "jarvis-hud.html"
+from ..paths import resource_root
+
+HUD_PATH = resource_root() / "jarvis" / "ui" / "jarvis-hud.html"
 
 
 def _jsonable(value: Any) -> Any:
@@ -69,8 +71,18 @@ class JarvisBridge:
         def api_row(name: str, label: str) -> dict[str, Any]:
             info = api_providers.get(name) or {}
             linked = bool(info.get("linked"))
-            return {"name": label, "connected": linked,
-                    "detail": (info.get("model") or "Linked") if linked else "Not linked",
+            via = str(info.get("via") or "")
+            if linked:
+                detail = (info.get("model") or "Linked") + (
+                    f" via {via}" if via else "")
+            elif info.get("no_public_api"):
+                detail = "No public API"
+            else:
+                detail = "Not linked"
+            return {"name": label, "provider": name, "connected": linked,
+                    "detail": detail, "via": via,
+                    "no_public_api": bool(info.get("no_public_api")),
+                    "note": info.get("note", ""),
                     "key_hint": info.get("key_hint", ""),
                     "primary": bool(info.get("primary"))}
 
@@ -79,25 +91,29 @@ class JarvisBridge:
             api_row("openrouter", "OpenRouter"),
             api_row("gemini", "Gemini"),
             api_row("groq", "Groq"),
-            {"name": "Ollama (local)", "connected": ollama_online,
+            api_row("openai", "ChatGPT"),
+            api_row("anthropic", "Claude"),
+            api_row("xai", "Grok"),
+            api_row("deepseek", "DeepSeek"),
+            api_row("perplexity", "Perplexity"),
+            {"name": "Ollama (local)", "provider": "ollama",
+             "connected": ollama_online,
              "detail": status.get("ollama_model") or (
                  status.get("model") if ollama_online else "Not running"),
+             "via": "", "no_public_api": False, "note": "",
              "key_hint": "", "primary": status.get("brain_kind") == "ollama"},
-            {"name": "Offline rules", "detail": "Built-in command engine",
-             "connected": True, "key_hint": "",
+            {"name": "Offline rules", "provider": "offline",
+             "detail": "Built-in command engine",
+             "connected": True, "via": "", "no_public_api": False, "note": "",
+             "key_hint": "",
              "primary": status.get("brain_kind") == "offline"},
-            # No integration exists for these in this build — say so plainly.
-            {"name": "ChatGPT", "detail": "Not linked", "connected": False},
-            {"name": "Claude", "detail": "Not linked", "connected": False},
-            {"name": "Copilot", "detail": "Not linked", "connected": False},
-            {"name": "Grok", "detail": "Not linked", "connected": False},
-            {"name": "DeepSeek", "detail": "Not linked", "connected": False},
-            {"name": "Meta AI", "detail": "Not linked", "connected": False},
-            {"name": "Perplexity", "detail": "Not linked", "connected": False},
+            # No public API exists for these — say so plainly, never fake it.
+            api_row("copilot", "Copilot"),
+            api_row("meta", "Meta AI"),
         ]
         custom = api_providers.get("custom") or {}
         if custom.get("linked"):
-            rows.insert(3, api_row("custom", "Custom API"))
+            rows.insert(8, api_row("custom", "Custom API"))
         return rows
 
     def get_status(self) -> dict[str, Any]:
@@ -173,7 +189,8 @@ class JarvisBridge:
     # ---------- settings (API brain + ElevenLabs voice) ----------
     def get_settings(self) -> dict[str, Any]:
         """Masked settings for the HUD modal — full keys never leave Python."""
-        from jarvis.ai.api_client import PROVIDERS, api_config, mask_key
+        from jarvis.ai.api_client import (
+            NO_PUBLIC_API, PRESET_ORDER, PROVIDERS, api_config, mask_key)
 
         config = getattr(self.app, "config", None)
         api = api_config(config) if config is not None else {}
@@ -186,13 +203,17 @@ class JarvisBridge:
             if name in PROVIDERS and name not in entries:
                 entries[name] = entry
         providers = []
-        for name in ("openrouter", "gemini", "groq"):
+        for name in PRESET_ORDER:
             entry = entries.get(name) or {}
+            known = PROVIDERS[name]
             providers.append({
                 "provider": name,
-                "label": PROVIDERS[name]["label"],
-                "base_url": entry.get("base_url") or PROVIDERS[name]["base_url"],
-                "model": entry.get("model") or PROVIDERS[name]["model"],
+                "label": known["label"],
+                "base_url": entry.get("base_url") or known["base_url"],
+                "model": entry.get("model") or known["model"],
+                "plan": known.get("plan", ""),
+                "key_site": known.get("key_site", ""),
+                "note": known.get("note", ""),
                 "key_hint": mask_key(str(entry.get("api_key") or "")),
                 "linked": bool(str(entry.get("api_key") or "").strip()),
                 "primary": name == primary,
@@ -204,9 +225,13 @@ class JarvisBridge:
         except Exception:  # noqa: BLE001
             voice = {}
         return _jsonable({
-            "primary_provider": primary if primary in PROVIDERS else "openrouter",
+            "primary_provider": primary if primary in PRESET_ORDER else "openrouter",
             "api_enabled": api.get("enabled", True) is not False,
             "providers": providers,
+            "no_public_api": [
+                {"provider": name, "label": info["label"], "note": info["note"]}
+                for name, info in NO_PUBLIC_API.items()
+            ],
             "elevenlabs": {
                 "enabled": voice.get("enabled", True) is not False,
                 "voice_id": voice.get("voice_id") or "ZoiZ8fuDWInAcwPXaVeq",
@@ -214,7 +239,44 @@ class JarvisBridge:
                 "key_hint": mask_key(str(voice.get("api_key") or "")),
                 "linked": bool(str(voice.get("api_key") or "").strip()),
             },
+            "messaging": self._messaging_settings(),
         })
+
+    def _messaging_settings(self) -> dict[str, Any]:
+        """Masked free-messaging settings — secrets never leave Python."""
+        from jarvis.messaging import mask_phone, mask_secret
+
+        config = getattr(self.app, "config", None)
+
+        def chan(name: str) -> dict[str, Any]:
+            try:
+                raw = config.get("messaging", name, {}) if config else {}
+            except Exception:  # noqa: BLE001
+                raw = {}
+            return raw if isinstance(raw, dict) else {}
+
+        wa, tg, nt = chan("whatsapp"), chan("telegram"), chan("ntfy")
+        return {
+            "whatsapp": {
+                "enabled": wa.get("enabled", True) is not False,
+                "phone_hint": mask_phone(str(wa.get("phone") or "")),
+                "key_hint": mask_secret(str(wa.get("api_key") or "")),
+                "linked": bool(str(wa.get("phone") or "").strip()
+                               and str(wa.get("api_key") or "").strip()),
+            },
+            "telegram": {
+                "enabled": tg.get("enabled", True) is not False,
+                "token_hint": mask_secret(str(tg.get("bot_token") or "")),
+                "chat_id": str(tg.get("chat_id") or ""),
+                "linked": bool(str(tg.get("bot_token") or "").strip()),
+            },
+            "ntfy": {
+                "enabled": nt.get("enabled", True) is not False,
+                "topic_hint": mask_secret(str(nt.get("topic") or "")),
+                "server": str(nt.get("server") or "https://ntfy.sh"),
+                "linked": bool(str(nt.get("topic") or "").strip()),
+            },
+        }
 
     def save_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Save keys/models from the HUD modal into config.json.
@@ -222,7 +284,7 @@ class JarvisBridge:
         Key fields are write-only: an empty field keeps the saved key, and
         ``clear_key`` removes it. Full keys are never returned.
         """
-        from jarvis.ai.api_client import PROVIDERS, api_config
+        from jarvis.ai.api_client import PRESET_ORDER, PROVIDERS, api_config
 
         if not isinstance(payload, dict):
             return {"ok": False, "error": "Invalid settings payload."}
@@ -243,7 +305,7 @@ class JarvisBridge:
                 if isinstance(row, dict):
                     submitted[str(row.get("provider") or "").lower()] = row
             primary = str(payload.get("primary_provider") or "openrouter").lower()
-            if primary not in ("openrouter", "gemini", "groq"):
+            if primary not in PRESET_ORDER:
                 primary = "openrouter"
 
             def build(name: str) -> dict[str, Any]:
@@ -264,9 +326,17 @@ class JarvisBridge:
                     "api_key": key,
                 }
 
-            order = [primary] + [n for n in ("openrouter", "gemini", "groq")
-                                 if n != primary]
+            order = [primary] + [n for n in PRESET_ORDER if n != primary]
             built = [build(name) for name in order]
+            # A hand-configured custom endpoint survives a Settings save.
+            custom_old = existing.get("custom") or {}
+            if str(custom_old.get("api_key") or "").strip():
+                built.append({
+                    "provider": "custom",
+                    "base_url": str(custom_old.get("base_url") or "").strip(),
+                    "model": str(custom_old.get("model") or "").strip(),
+                    "api_key": str(custom_old.get("api_key") or ""),
+                })
             for entry in built:
                 if not entry["base_url"].startswith(("https://", "http://")):
                     return {"ok": False,
@@ -310,8 +380,54 @@ class JarvisBridge:
                 voice.setdefault("timeout_seconds", 30)
                 config.set("voice", "elevenlabs", voice)
 
+            msg = payload.get("messaging")
+            if isinstance(msg, dict):
+                # Write-only secrets: empty field keeps saved value,
+                # clear_* removes it. Absent section = untouched.
+                def keep(row: dict, field: str, old: dict, clear: str) -> str:
+                    value = str(row.get(field) or "").strip()
+                    if row.get(clear):
+                        return ""
+                    return value or str(old.get(field) or "")
+
+                for name, secret_fields in (
+                        ("whatsapp", (("phone", "clear_phone"),
+                                      ("api_key", "clear_key"))),
+                        ("telegram", (("bot_token", "clear_token"),)),
+                        ("ntfy", (("topic", "clear_topic"),))):
+                    row = msg.get(name)
+                    if not isinstance(row, dict):
+                        continue
+                    raw_old = config.get("messaging", name, {})
+                    old = copy.deepcopy(raw_old) if isinstance(raw_old, dict) else {}
+                    new = dict(old)
+                    new["enabled"] = row.get("enabled", True) is not False
+                    for field, clear in secret_fields:
+                        new[field] = keep(row, field, old, clear)
+                    if name == "whatsapp" and new.get("phone"):
+                        new["phone"] = "".join(
+                            ch for ch in new["phone"] if ch.isdigit())
+                    if name == "telegram":
+                        new["chat_id"] = str(
+                            row.get("chat_id") or old.get("chat_id") or "").strip()
+                    if name == "ntfy":
+                        server = str(row.get("server") or old.get("server")
+                                     or "https://ntfy.sh").strip().rstrip("/")
+                        if "://" not in server:
+                            server = "https://" + server
+                        if not server.startswith(("https://", "http://")):
+                            return {"ok": False,
+                                    "error": "ntfy server must start with https://"}
+                        new["server"] = server
+                    config.set("messaging", name, new)
+
             if not config.save():
                 return {"ok": False, "error": "Could not write config.json."}
+            # Apply messaging changes immediately (Telegram polling on/off).
+            try:
+                self.app.messaging.refresh()
+            except Exception:  # noqa: BLE001 - mock apps may lack it
+                pass
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": f"Save failed: {exc}"}
         brain = {}
@@ -322,10 +438,33 @@ class JarvisBridge:
         return {"ok": True, "settings": self.get_settings(), "brain": _jsonable(brain)}
 
     def test_connection(self, kind: str = "api") -> dict[str, Any]:
-        """Minimal real request proving the saved key/model work."""
+        """Minimal real request proving the saved key/model work.
+
+        ``kind`` is "api" (primary target), "elevenlabs", or a provider
+        preset name ("openai", "anthropic", …) to test that provider's
+        saved key even when it is only a fallback.
+        """
         try:
+            if kind in ("whatsapp", "telegram", "ntfy"):
+                return _jsonable(self.app.messaging.test_channel(kind))
             if kind == "elevenlabs":
                 return _jsonable(self.app.tts.test_connection())
+            if kind and kind != "api":
+                from jarvis.ai.api_client import (
+                    NO_PUBLIC_API, PROVIDERS, target_for_provider)
+
+                name = str(kind).strip().lower()
+                if name in NO_PUBLIC_API:
+                    return {"ok": False, "provider": name,
+                            "label": NO_PUBLIC_API[name]["label"],
+                            "error": NO_PUBLIC_API[name]["note"]}
+                target = target_for_provider(self.app.config, name)
+                if target is None:
+                    label = PROVIDERS.get(name, {}).get("label", name)
+                    return {"ok": False, "provider": name, "label": label,
+                            "error": f"No {label} key saved yet — paste one "
+                                     "and Save first."}
+                return _jsonable(self.app.brain.api.test_connection(target))
             return _jsonable(self.app.brain.api.test_connection())
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc)[:240]}
@@ -472,6 +611,180 @@ class JarvisBridge:
         except Exception:  # noqa: BLE001
             pass
         return _jsonable({"conversations": rows})
+
+    # ---------- sidebar sections ----------
+    def get_section(self, name: str) -> dict[str, Any]:
+        """Real data behind every sidebar item (Agents, Tasks, ...).
+
+        Returns {ok, section, title, subtitle, rows:[{title,detail,meta}],
+        empty, hint}. Rows only ever contain backend data; sections with no
+        backend behind part of them say so in ``empty``/``hint``.
+        """
+        name = str(name or "").strip().lower().replace("-", "_").replace(" ", "_")
+        app = self.app
+
+        def row(title: Any, detail: Any = "", meta: Any = "") -> dict[str, str]:
+            return {"title": str(title), "detail": str(detail), "meta": str(meta)}
+
+        def result(title: str, subtitle: str, rows: list, empty: str = "",
+                   hint: str = "") -> dict[str, Any]:
+            return _jsonable({"ok": True, "section": name, "title": title,
+                              "subtitle": subtitle, "rows": rows,
+                              "empty": empty, "hint": hint})
+
+        try:
+            if name == "ai_core":
+                st = self.get_status()
+                rows = [
+                    row("Brain", st.get("provider_label") or "Offline rules",
+                        st.get("model") or "local only"),
+                    row("Mode", st.get("mode") or "assistant"),
+                    row("Voice (TTS)", "Ready" if st.get("voice") else "Unavailable",
+                        (st.get("elevenlabs") or {}).get("voice_id", "")
+                        if (st.get("elevenlabs") or {}).get("linked") else "local voice"),
+                    row("Speech input (STT)",
+                        "Ready" if st.get("stt") else "Not installed",
+                        st.get("stt_diagnosis") or ""),
+                    row("Microphone", "On" if st.get("mic") else "Off"),
+                    row("Emergency stop",
+                        "ON" if (st.get("security") or {}).get("emergency_stop") else "Off"),
+                ]
+                for prov in st.get("providers") or []:
+                    rows.append(row(prov.get("name", "Provider"),
+                                    prov.get("detail", ""),
+                                    "connected" if prov.get("connected") else "not linked"))
+                return result("AI Core", "Brain, voice and provider status", rows,
+                              hint="Use the gear button to attach an API model or ElevenLabs key.")
+
+            if name == "agents":
+                data = self.get_agents()
+                current = data.get("current_task") or {}
+                rows = []
+                for agent in data.get("agents") or []:
+                    running = (current.get("agent") == agent.get("key")
+                               and current.get("status") in
+                               ("planning", "running", "waiting_approval"))
+                    rows.append(row(agent.get("name", agent.get("key", "Agent")),
+                                    agent.get("role", ""),
+                                    "● running" if running else "standby"))
+                    if agent.get("tools"):
+                        rows.append(row("Tools", agent.get("tools"), agent.get("key", "")))
+                return result("Agents", "Specialist agents and their tools", rows,
+                              empty="No agents registered in the backend.",
+                              hint="Click an agent card on the Command Center, then type your task.")
+
+            if name == "tasks":
+                data = self.get_tasks()
+                current = data.get("current") or {}
+                rows = []
+                if current.get("text"):
+                    rows.append(row(current.get("text"),
+                                    "Current task",
+                                    f"{current.get('status', '')} · "
+                                    f"{round(float(current.get('progress') or 0) * 100)}%"))
+                for task in data.get("recent") or []:
+                    rows.append(row(task.get("text", "Task"),
+                                    task.get("agent") or "jarvis",
+                                    task.get("status", "")))
+                return result("Tasks", "Current and recent tasks", rows,
+                              empty="No tasks yet.",
+                              hint="Ask JARVIS to research, plan or automate something.")
+
+            if name == "calendar":
+                data = self.get_calendar()
+                rows = [row(ev.get("title", "Event"),
+                            ev.get("description") or ev.get("location") or "",
+                            time.strftime("%d %b %H:%M",
+                                          time.localtime(float(ev.get("start_time") or 0)))
+                            if ev.get("start_time") else "")
+                        for ev in data.get("events") or []]
+                rows += [row(note.get("title", "Note"),
+                             note.get("notes") or note.get("summary") or "", "note")
+                         for note in data.get("notes") or []]
+                return result("Calendar", "Upcoming events and meeting notes", rows,
+                              empty="No upcoming events.",
+                              hint='Say "remind me in 30 minutes ..." to add one.')
+
+            if name in ("memory", "knowledge", "knowledge_base"):
+                mem = self.get_memory_stats()
+                rows = [row("Stored memories", mem.get("total", 0),
+                            f"{mem.get('conversations', 0)} conversations")]
+                for item in mem.get("recent") or []:
+                    rows.append(row(item.get("key", "memory"), item.get("value", ""),
+                                    item.get("category", "")))
+                title = "Memory" if name == "memory" else "Knowledge Base"
+                subtitle = ("Everything JARVIS remembers on this PC"
+                            if name == "memory" else
+                            "Stored memories and notes (no external knowledge base connected)")
+                return result(title, subtitle, rows,
+                              empty="Nothing stored yet.",
+                              hint='Say "remember ..." or "note ..." to store something.')
+
+            if name == "conversations":
+                rows = [row("You" if c.get("role") == "user" else "J.A.R.V.I.S.",
+                            c.get("content", ""), c.get("source", ""))
+                        for c in self.get_conversations().get("conversations") or []]
+                return result("Conversations", "Recent conversation history",
+                              list(reversed(rows)),
+                              empty="No conversations yet — ask JARVIS something.")
+
+            if name in ("tools", "tools_skills", "skills"):
+                rows = []
+                seen: set[str] = set()
+                for agent in self.get_agents().get("agents") or []:
+                    for tool in str(agent.get("tools") or "").split(","):
+                        tool = tool.strip()
+                        if tool and tool not in seen:
+                            seen.add(tool)
+                            rows.append(row(tool, f"via {agent.get('name', 'agent')}",
+                                            agent.get("key", "")))
+                capabilities = [
+                    ("pc", "PC control (apps, files, screenshot)"),
+                    ("calendar", "Calendar, reminders and notes"),
+                    ("memory", "Long-term memory"),
+                    ("research", "Web research"),
+                    ("market", "Market analysis (paper trading)"),
+                    ("media", "Media editing"),
+                    ("communication", "Messages and communication"),
+                    ("self_improve", "Self-improvement proposals"),
+                ]
+                for attr, label in capabilities:
+                    if hasattr(app, attr):
+                        rows.append(row(label, "built-in module", "available"))
+                return result("Tools & Skills", "Real tools wired into this build", rows,
+                              empty="No tools reported by the backend.",
+                              hint='Type "help" in Talk to JARVIS for example commands.')
+
+            if name == "workflows":
+                cal = self.get_calendar()
+                tasks = self.get_tasks()
+                rows = [
+                    row("Inbox → triage", "No mailbox connected", "not connected"),
+                    row("Calendar → schedule & prep",
+                        f"{len(cal.get('events') or [])} upcoming events", "available"),
+                    row("Docs → notes & memory",
+                        f"{len(cal.get('notes') or [])} notes", "available"),
+                    row("CRM → follow up", "No CRM connected", "not connected"),
+                ]
+                for task in (tasks.get("recent") or [])[:6]:
+                    rows.append(row(task.get("text", "Workflow run"),
+                                    task.get("agent") or "jarvis",
+                                    task.get("status", "")))
+                return result("Workflows", "Automation pipeline and recent runs", rows,
+                              hint="Complex requests (research, marketing, media) run as "
+                                   "multi-step agent workflows automatically.")
+
+            if name == "notifications":
+                rows = [row(item.get("title", "Notification"),
+                            item.get("detail", ""), item.get("level", "info"))
+                        for item in self.get_feed().get("items") or []]
+                return result("Notifications", "Recent alerts and activity", rows,
+                              empty="No notifications yet.")
+
+            return {"ok": False, "section": name,
+                    "error": f"Unknown section: {name or '(empty)'}"}
+        except Exception as exc:  # noqa: BLE001 - report, never raise into JS
+            return {"ok": False, "section": name, "error": str(exc)[:240]}
 
     # ---------- events / confirmations ----------
     def get_events(self) -> list[dict[str, Any]]:

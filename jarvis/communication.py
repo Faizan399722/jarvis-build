@@ -1,7 +1,9 @@
-"""Optional communication module. Drafts only; sending requires explicit approval.
+"""Communication: drafts, local notifications, free phone messaging.
 
-No provider credentials are bundled. External integrations must be configured by
-the user and will disclose account/payment requirements clearly.
+Sending to Faizan's OWN configured destinations (WhatsApp via CallMeBot,
+Telegram bot, ntfy topic — see messaging.py) is pre-authorized by that
+config. Sending to anyone else still requires explicit approval, and no
+provider for that is bundled.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ class Communication:
         self.state = state
         self.security = security
         self.brain = brain
+        self.messaging: Any = None  # wired by JarvisApp
 
     def draft(self, kind: str, recipient: str, purpose: str) -> str:
         prompt = (
@@ -36,12 +39,24 @@ class Communication:
         return self.draft("meeting invitation", recipient, purpose)
 
     def notify(self, title: str, message: str) -> str:
-        """Local notification only (no external provider)."""
+        """PC notification; JarvisApp fans it out to enabled phone
+        channels (WhatsApp/Telegram/ntfy) via the notification event."""
         self.state.notify(title, message)
-        return "Local notification displayed. Nothing was sent externally."
+        if self.messaging is not None and self.messaging.any_enabled():
+            return "Notification displayed and sent to your phone channels."
+        return "Local notification displayed. No phone channel configured."
 
     def send(self, provider: str, recipient: str, message: str) -> str:
-        """Explicit-approval gate for any external send. Providers are pluggable."""
+        """Own configured channel + own destination = pre-authorized.
+        Anyone else = explicit-approval gate, no provider bundled."""
+        channel = (provider or "").strip().lower()
+        own = (recipient or "").strip().lower() in ("", "me", "myself", "faizan", "sir")
+        if own and channel in ("whatsapp", "telegram", "ntfy") \
+                and self.messaging is not None:
+            result = self.messaging.send_channel(channel, message)
+            if result.get("ok"):
+                return f"Message sent to your {channel}."
+            return f"Message not sent: {result.get('error', 'unknown error')}"
         if not self.security.confirm(
             "send_message", recipient,
             f"Approve sending via {provider} to {recipient}?\n\nMessage:\n{message[:600]}",

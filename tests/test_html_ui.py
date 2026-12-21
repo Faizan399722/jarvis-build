@@ -179,6 +179,64 @@ class HudFileTests(unittest.TestCase):
             self.assertNotIn(fake, html, fake)
 
 
+class SectionTests(unittest.TestCase):
+    """Every sidebar item must open a real section panel (no dead buttons)."""
+
+    SECTIONS = ("ai_core", "agents", "tasks", "calendar", "memory",
+                "conversations", "knowledge_base", "tools", "workflows",
+                "notifications")
+
+    def setUp(self) -> None:
+        self.app = mock_app()
+        self.bridge = JarvisBridge(self.app)
+
+    def test_every_section_returns_real_rows(self) -> None:
+        for name in self.SECTIONS:
+            data = self.bridge.get_section(name)
+            self.assertTrue(data["ok"], name)
+            self.assertEqual(data["section"], name)
+            self.assertTrue(data["title"], name)
+            self.assertIsInstance(data["rows"], list, name)
+            for row in data["rows"]:
+                self.assertIn("title", row, name)
+                self.assertIn("detail", row, name)
+                self.assertIn("meta", row, name)
+
+    def test_section_content_comes_from_backend(self) -> None:
+        agents = self.bridge.get_section("agents")
+        self.assertTrue(any("Coding Agent" in r["title"] for r in agents["rows"]))
+        tasks = self.bridge.get_section("tasks")
+        self.assertTrue(any("research x" in r["title"] for r in tasks["rows"]))
+        cal = self.bridge.get_section("calendar")
+        self.assertTrue(any("Standup" in r["title"] for r in cal["rows"]))
+        mem = self.bridge.get_section("memory")
+        self.assertTrue(any("note_1" in r["title"] for r in mem["rows"]))
+        conv = self.bridge.get_section("conversations")
+        self.assertTrue(any("hello" in r["detail"] for r in conv["rows"]))
+        tools = self.bridge.get_section("tools")
+        self.assertTrue(any("files" in r["title"] for r in tools["rows"]))
+        flow = self.bridge.get_section("workflows")
+        self.assertTrue(any("not connected" in r["meta"] for r in flow["rows"]))
+
+    def test_unknown_section_is_honest_error(self) -> None:
+        data = self.bridge.get_section("nope")
+        self.assertFalse(data["ok"])
+        self.assertIn("Unknown section", data["error"])
+
+    def test_hud_sidebar_items_all_wired(self) -> None:
+        html = hud_html()
+        for name in self.SECTIONS:
+            if name == "notifications":
+                continue  # bell button, not a sidebar item
+            self.assertIn(f'data-section="{name}"', html, name)
+        for marker in ("get_section", "openSection", "section-modal",
+                       "Knowledge Base", "AI Core"):
+            self.assertIn(marker, html, marker)
+        # Sidebar must not fall back to fire-and-forget chat commands.
+        self.assertNotIn('data-cmd="list agents"', html)
+        self.assertNotIn('data-cmd="show my memory"', html)
+
+
 class MainFlagTests(unittest.TestCase):
     def _load_main(self):
         spec = importlib.util.spec_from_file_location("jarvis_main", ROOT / "main.py")

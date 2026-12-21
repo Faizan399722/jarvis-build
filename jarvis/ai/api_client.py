@@ -1,8 +1,9 @@
 """OpenAI-compatible cloud API client (standard library only).
 
-Lets JARVIS attach API models (OpenRouter, Gemini, Groq, or any custom
-OpenAI-compatible endpoint) as its brain, with streaming replies and
-automatic fallback to the next configured provider.
+Lets JARVIS attach API models (OpenRouter, Gemini, Groq, OpenAI/ChatGPT,
+Claude, Grok, DeepSeek, Perplexity, or any custom OpenAI-compatible
+endpoint) as its brain, with streaming replies and automatic fallback to
+the next configured provider.
 
 Keys come from ``ai.api`` in the user's own ``config.json`` on their PC.
 They are never hard-coded, logged, or returned in status output (only a
@@ -21,25 +22,120 @@ from typing import Any, Callable
 
 from ..config import Config
 
-# Known providers: default base URL + a sensible free model name.
+# Provider presets: default base URL + a sensible cheap/default model,
+# whether a free tier exists, where to get a key, and a plain note.
 # (Model names only — keys are always supplied by the user in config.json.)
+# All presets speak OpenAI-style POST <base_url>/chat/completions.
 PROVIDERS: dict[str, dict[str, str]] = {
     "openrouter": {
         "label": "OpenRouter",
         "base_url": "https://openrouter.ai/api/v1",
         "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "plan": "FREE",
+        "key_site": "openrouter.ai/keys",
+        "note": "One key, many models (ChatGPT/Claude/Grok/DeepSeek/Llama…). "
+                "Free (:free) models share ~50 requests/day; other models "
+                "need paid credit on the account.",
     },
     "gemini": {
         "label": "Gemini",
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
         "model": "gemma-4-31b-it",
+        "plan": "FREE",
+        "key_site": "aistudio.google.com/apikey",
+        "note": "Free tier with per-model daily quota (Gemma models get far "
+                "more requests/day than the biggest Flash models).",
     },
     "groq": {
         "label": "Groq",
         "base_url": "https://api.groq.com/openai/v1",
         "model": "openai/gpt-oss-120b",
+        "plan": "FREE",
+        "key_site": "console.groq.com/keys",
+        "note": "Free tier, rate-limited per model per day. Very fast replies; "
+                "also hosts Meta Llama models.",
     },
-    "custom": {"label": "Custom API", "base_url": "", "model": ""},
+    "openai": {
+        "label": "ChatGPT (OpenAI)",
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-4o-mini",
+        "plan": "PAID",
+        "key_site": "platform.openai.com/api-keys",
+        "note": "Paid API — a ChatGPT Plus subscription does not include API "
+                "credit. gpt-4o-mini is the cheap default; change the model "
+                "name for a bigger one.",
+    },
+    "anthropic": {
+        "label": "Claude",
+        "base_url": "https://api.anthropic.com/v1/",
+        "model": "claude-haiku-4-5",
+        "plan": "PAID",
+        "key_site": "console.anthropic.com",
+        "note": "Paid API via Anthropic's OpenAI-compatibility endpoint. "
+                "claude-haiku-4-5 is the cheap/fast default.",
+    },
+    "xai": {
+        "label": "Grok (xAI)",
+        "base_url": "https://api.x.ai/v1",
+        "model": "grok-4.3",
+        "plan": "PAID",
+        "key_site": "console.x.ai",
+        "note": "Paid API (xAI sometimes grants signup/monthly credits). "
+                "Older grok-3-mini / grok-4-fast names were retired and "
+                "redirect; grok-4.3 is the current value default.",
+    },
+    "deepseek": {
+        "label": "DeepSeek",
+        "base_url": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+        "plan": "PAID · cheap",
+        "key_site": "platform.deepseek.com",
+        "note": "Paid but very cheap per token. deepseek-chat is the "
+                "general default.",
+    },
+    "perplexity": {
+        "label": "Perplexity",
+        "base_url": "https://api.perplexity.ai",
+        "model": "sonar",
+        "plan": "PAID",
+        "key_site": "perplexity.ai/settings/api",
+        "note": "Paid API. Sonar answers are search-grounded (it looks at "
+                "the web before answering), so replies can cite sources.",
+    },
+    "custom": {
+        "label": "Custom API", "base_url": "", "model": "",
+        "plan": "", "key_site": "",
+        "note": "Any OpenAI-compatible endpoint, set in config.json.",
+    },
+}
+
+# Presets shown in Settings, in display order (custom stays config-only).
+PRESET_ORDER = ("openrouter", "gemini", "groq", "openai", "anthropic",
+                "xai", "deepseek", "perplexity")
+
+# Brands with NO public API a user can attach — the HUD must say so plainly
+# instead of offering a fake connect button.
+NO_PUBLIC_API: dict[str, dict[str, str]] = {
+    "copilot": {
+        "label": "Copilot",
+        "note": "No public API — use OpenRouter instead (one key reaches "
+                "ChatGPT/Claude/Grok/DeepSeek models).",
+    },
+    "meta": {
+        "label": "Meta AI",
+        "note": "No public API — Meta Llama models are reachable via "
+                "OpenRouter (meta-llama/…) or Groq instead.",
+    },
+}
+
+# OpenRouter model-name prefixes that mean "this brand, via OpenRouter".
+OPENROUTER_BRAND_PREFIXES: dict[str, tuple[str, ...]] = {
+    "openai": ("openai/",),
+    "anthropic": ("anthropic/",),
+    "xai": ("x-ai/",),
+    "deepseek": ("deepseek/",),
+    "gemini": ("google/",),
+    "meta": ("meta-llama/",),
 }
 
 
@@ -141,7 +237,14 @@ def targets_from_config(config: Config) -> list[ApiTarget]:
 
 
 def provider_status(config: Config) -> dict[str, dict[str, Any]]:
-    """Per-provider linked state for the HUD (masked keys only)."""
+    """Per-provider linked state for the HUD (masked keys only).
+
+    LINKED means a key is really saved for that provider — or, for brands
+    reachable through OpenRouter, the saved OpenRouter target's model name
+    belongs to that brand (then ``via`` says "OpenRouter" so the HUD never
+    pretends a direct key exists). Copilot/Meta AI have no public API and
+    are reported honestly as such.
+    """
     targets = targets_from_config(config)
     status: dict[str, dict[str, Any]] = {}
     for name, known in PROVIDERS.items():
@@ -152,15 +255,55 @@ def provider_status(config: Config) -> dict[str, dict[str, Any]]:
             "model": match.model if match else "",
             "key_hint": mask_key(match.api_key) if match else "",
             "primary": bool(targets and match is targets[0]),
+            "plan": known.get("plan", ""),
+            "key_site": known.get("key_site", ""),
+            "note": known.get("note", ""),
+            "via": "",
         }
+    for name, info in NO_PUBLIC_API.items():
+        status[name] = {
+            "label": info["label"], "linked": False, "model": "",
+            "key_hint": "", "primary": False, "plan": "NO PUBLIC API",
+            "key_site": "", "note": info["note"], "via": "",
+            "no_public_api": True,
+        }
+    # Brand-via-OpenRouter: e.g. OpenRouter key + model anthropic/claude-…
+    # means Claude answers through OpenRouter, not a direct Anthropic key.
+    for target in targets:
+        if target.provider != "openrouter":
+            continue
+        model = target.model.lower()
+        for brand, prefixes in OPENROUTER_BRAND_PREFIXES.items():
+            if model.startswith(prefixes) and not status[brand]["linked"]:
+                status[brand].update({
+                    "linked": True, "model": target.model,
+                    "key_hint": mask_key(target.api_key),
+                    "primary": target is targets[0], "via": "OpenRouter",
+                })
     for target in targets:  # custom-named providers from fallbacks
         if target.provider not in status:
             status[target.provider] = {
                 "label": target.label, "linked": True, "model": target.model,
                 "key_hint": mask_key(target.api_key),
                 "primary": target is targets[0],
+                "plan": "", "key_site": "", "note": "", "via": "",
             }
     return status
+
+
+def target_for_provider(config: Config, provider: str) -> ApiTarget | None:
+    """The configured target for one provider (for per-provider tests).
+
+    Reads the saved entry even when it is only a fallback; returns None
+    when no key is saved for that provider.
+    """
+    provider = (provider or "").strip().lower()
+    cfg = api_config(config)
+    for entry in [cfg] + [f for f in (cfg.get("fallbacks") or [])
+                          if isinstance(f, dict)]:
+        if str(entry.get("provider") or "").strip().lower() == provider:
+            return _target_from(entry, cfg)
+    return None
 
 
 class ApiClient:

@@ -203,7 +203,7 @@ input{font:inherit;color:var(--text)}
 .mem-stats div{margin-bottom:9px}
 .mem-stats small{color:var(--muted);font-size:10px;display:block;letter-spacing:.6px}
 .mem-stats b{font-size:16px;color:#eafaff}
-.llm-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:7px;flex:1;min-height:0}
+.llm-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:6px;flex:1;min-height:0}
 .llm-cell{border:1px solid var(--line-soft);border-radius:9px;padding:6px 10px;min-height:0;overflow:hidden;
   background:rgba(8,26,46,.55);display:flex;flex-direction:column;justify-content:center}
 .llm-cell b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -254,11 +254,40 @@ input{font:inherit;color:var(--text)}
 .set-row input:focus{border-color:var(--line)}
 .set-row .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .set-check{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:11.5px;margin-top:8px}
+.plan{font-size:9px;letter-spacing:1.2px;padding:2px 7px;border-radius:20px;
+  border:1px solid var(--line-soft);color:var(--muted);white-space:nowrap}
+.plan.free{color:var(--green);border-color:rgba(61,255,158,.45)}
+.plan.paid{color:var(--amber);border-color:rgba(255,193,77,.45)}
+.set-meta{color:var(--muted);font-size:11px;line-height:1.55;margin:0 0 4px}
+.set-meta b{color:#cfeaff}
+.set-test{margin-left:auto;border:1px solid var(--line-soft);border-radius:8px;
+  padding:5px 12px;color:var(--cyan);font-size:11px;white-space:nowrap}
+.set-test:hover{border-color:var(--line);color:#fff}
 .set-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .set-actions .focus-btn{width:auto;margin:0;padding:9px 16px}
 .set-actions .primary{border-color:var(--cyan);color:#fff}
 #set-result{margin-top:11px;font-size:12px;line-height:1.55;color:var(--muted);white-space:pre-wrap}
 #set-result.ok{color:var(--green)} #set-result.bad{color:var(--red)}
+/* sidebar section drawer */
+#section-modal{display:none;position:fixed;inset:0;z-index:65;background:rgba(2,8,16,.55)}
+#section-card{position:absolute;top:0;right:0;height:100%;width:430px;max-width:94vw;
+  border-radius:0;border-left:1.5px solid var(--line);display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#0a2138,#051426)}
+#section-sub{color:var(--muted);font-size:11.5px;margin:-4px 0 12px;line-height:1.5}
+#section-rows{overflow-y:auto;min-height:0;flex:1}
+.sec-row{border:1px solid var(--line-soft);border-radius:10px;padding:10px 12px;margin-bottom:8px;
+  background:rgba(8,26,46,.55)}
+.sec-row b{font-size:12.5px;display:block;line-height:1.35;word-break:break-word}
+.sec-row p{color:var(--muted);font-size:11.5px;line-height:1.55;margin-top:3px;
+  white-space:pre-wrap;word-break:break-word}
+.sec-row .meta{color:var(--cyan2);font-size:9.5px;letter-spacing:1.1px;text-transform:uppercase;
+  display:block;margin-top:5px}
+#section-hint{color:var(--dim);font-size:11px;line-height:1.55;margin-top:10px}
+.panel.flash{border-color:var(--cyan);box-shadow:0 0 24px rgba(69,230,255,.6)}
+button.ov-row,button.llm-cell,button.feed-item,button.chip{width:100%;text-align:left;cursor:pointer}
+button.ov-row:hover,button.llm-cell:hover,button.chip:hover{border-color:var(--line)}
+.flow-step{cursor:pointer;background:none;border:none;color:inherit;font:inherit}
+.flow-step:hover .fic{border-color:var(--cyan)}
 </style>
 </head>
 <body>
@@ -273,13 +302,15 @@ input{font:inherit;color:var(--text)}
     <button class="nav-item" data-screen="s2"><span class="ic">◎</span>AI Command Layer</button>
     <button class="nav-item" data-screen="s3"><span class="ic">⬢</span>AI Operating System</button>
     <div class="nav-label">SYSTEM</div>
-    <button class="nav-item" data-cmd="list agents"><span class="ic">🤖</span>Agents<span class="badge" id="badge-agents">—</span></button>
-    <button class="nav-item" data-cmd="system status"><span class="ic">☰</span>Tasks<span class="badge" id="badge-tasks">—</span></button>
-    <button class="nav-item" data-goto="s2"><span class="ic">▤</span>Calendar</button>
-    <button class="nav-item" data-cmd="show my memory"><span class="ic">▥</span>Memory<span class="badge" id="badge-memory">—</span></button>
-    <button class="nav-item" data-goto="s2"><span class="ic">💬</span>Conversations<span class="badge" id="badge-conv">—</span></button>
-    <button class="nav-item" data-cmd="help"><span class="ic">⚒</span>Tools &amp; Skills</button>
-    <button class="nav-item" data-goto="s3"><span class="ic">⛓</span>Workflows</button>
+    <button class="nav-item" data-section="ai_core"><span class="ic">◎</span>AI Core</button>
+    <button class="nav-item" data-section="agents"><span class="ic">🤖</span>Agents<span class="badge" id="badge-agents">—</span></button>
+    <button class="nav-item" data-section="tasks"><span class="ic">☰</span>Tasks<span class="badge" id="badge-tasks">—</span></button>
+    <button class="nav-item" data-section="calendar"><span class="ic">▤</span>Calendar</button>
+    <button class="nav-item" data-section="memory"><span class="ic">▥</span>Memory<span class="badge" id="badge-memory">—</span></button>
+    <button class="nav-item" data-section="conversations"><span class="ic">💬</span>Conversations<span class="badge" id="badge-conv">—</span></button>
+    <button class="nav-item" data-section="knowledge_base"><span class="ic">◈</span>Knowledge Base</button>
+    <button class="nav-item" data-section="tools"><span class="ic">⚒</span>Tools &amp; Skills</button>
+    <button class="nav-item" data-section="workflows"><span class="ic">⛓</span>Workflows</button>
     <div class="voice-box">
       <h4>VOICE STATUS</h4>
       <div class="wave" id="side-wave"></div>
@@ -300,7 +331,7 @@ input{font:inherit;color:var(--text)}
       <button class="icon-btn" id="refresh-btn" title="Refresh data">⟳</button>
       <button class="icon-btn" id="bell-btn" title="Notifications">🔔</button>
       <button class="icon-btn" id="settings-btn" title="API keys &amp; voice settings">⚙</button>
-      <div class="operator"><div class="ava">O</div><div><b>Operator</b><small id="op-mode">ASSISTANT MODE</small></div></div>
+      <button class="operator" data-section="ai_core" title="AI Core status"><div class="ava">O</div><div><b>Operator</b><small id="op-mode">ASSISTANT MODE</small></div></button>
     </div>
 
     <!-- ================= SCREEN 1 : COMMAND CENTER ================= -->
@@ -333,9 +364,9 @@ input{font:inherit;color:var(--text)}
         <div class="panel" id="area-quick">
           <h3>QUICK COMMANDS</h3>
           <button class="quick-btn" data-focus-talk="Remind me in 10 minutes "><span class="ic">＋</span>Start New Task</button>
-          <button class="quick-btn" data-goto="s2"><span class="ic">▤</span>Open Calendar</button>
+          <button class="quick-btn" data-section="calendar"><span class="ic">▤</span>Open Calendar</button>
           <button class="quick-btn" id="quick-voice"><span class="ic">🎙</span>Start Voice Chat</button>
-          <button class="quick-btn" data-cmd="system status"><span class="ic">▶</span>Run Workflow</button>
+          <button class="quick-btn" data-section="workflows"><span class="ic">▶</span>Run Workflow</button>
         </div>
         <div class="panel" id="area-monitor">
           <h3>SYSTEM MONITOR</h3>
@@ -459,13 +490,13 @@ input{font:inherit;color:var(--text)}
         <div class="panel" id="s2-flow">
           <h3>AUTOMATION WORKFLOW</h3>
           <div class="flow-row">
-            <div class="flow-step"><div class="fic">✉</div><b>INBOX</b><small>Capture &amp; triage</small></div>
+            <button class="flow-step" data-flow="inbox"><div class="fic">✉</div><b>INBOX</b><small>Capture &amp; triage</small></button>
             <div class="flow-arrow">⟶</div>
-            <div class="flow-step"><div class="fic">▤</div><b>CALENDAR</b><small>Schedule &amp; prep</small></div>
+            <button class="flow-step" data-section="calendar"><div class="fic">▤</div><b>CALENDAR</b><small>Schedule &amp; prep</small></button>
             <div class="flow-arrow">⟶</div>
-            <div class="flow-step"><div class="fic">📄</div><b>DOCS</b><small>Draft &amp; collaborate</small></div>
+            <button class="flow-step" data-section="memory"><div class="fic">📄</div><b>DOCS</b><small>Draft &amp; collaborate</small></button>
             <div class="flow-arrow">⟶</div>
-            <div class="flow-step"><div class="fic">👥</div><b>CRM</b><small>Update &amp; follow up</small></div>
+            <button class="flow-step" data-flow="crm"><div class="fic">👥</div><b>CRM</b><small>Update &amp; follow up</small></button>
           </div>
         </div>
         <div class="panel" id="s2-trust">
@@ -561,9 +592,9 @@ input{font:inherit;color:var(--text)}
 
     <!-- ================= BOTTOM TALK BAR ================= -->
     <div id="talkbar">
-      <div class="chip"><span class="ic">◎</span><div><small>Location</small><b id="chip-location">Not set</b></div></div>
-      <div class="chip"><span class="ic">☀</span><div><small>Weather</small><b id="chip-weather">Not connected</b></div></div>
-      <div class="chip"><span class="ic">≋</span><div><small>Network / AI</small><b id="chip-network">Checking…</b></div></div>
+      <button class="chip" id="chip-location-btn"><span class="ic">◎</span><div><small>Location</small><b id="chip-location">Not set</b></div></button>
+      <button class="chip" id="chip-weather-btn"><span class="ic">☀</span><div><small>Weather</small><b id="chip-weather">Not connected</b></div></button>
+      <button class="chip" data-section="ai_core"><span class="ic">≋</span><div><small>Network / AI</small><b id="chip-network">Checking…</b></div></button>
       <div id="talk">
         <div class="tw" id="talk-wave-l"></div>
         <div id="talk-mid">
@@ -581,16 +612,29 @@ input{font:inherit;color:var(--text)}
 <div id="reply-toast"><b>J.A.R.V.I.S.</b><span id="reply-text"></span></div>
 
 
+<div id="section-modal">
+  <div class="panel" id="section-card">
+    <h3><span id="section-title">SECTION</span>
+      <span class="right"><button id="section-close" style="color:var(--cyan);font-size:15px"
+        title="Close">✕</button></span></h3>
+    <div id="section-sub"></div>
+    <div id="section-rows"></div>
+    <div id="section-hint"></div>
+  </div>
+</div>
+
 <div id="settings-modal">
   <div class="panel" id="settings-card">
     <h3>⚙ API BRAIN &amp; VOICE SETTINGS</h3>
-    <div class="set-note">Paste your own free API key — it is saved <b>only in
+    <div class="set-note">Paste your own API key — it is saved <b>only in
       config.json on this PC</b>, never shown again in full, and never sent
-      anywhere except that provider. Free keys: <b>openrouter.ai/keys</b> ·
-      <b>aistudio.google.com/apikey</b> · <b>console.groq.com/keys</b>.
-      Pick one <b>primary</b> brain; the others are automatic fallbacks.
+      anywhere except that provider. <b>FREE</b> = free tier exists ·
+      <b>PAID</b> = that provider charges for API use (a chat subscription
+      like ChatGPT Plus does not include API credit). Pick one
+      <b>primary</b> brain; the others are automatic fallbacks.
       No key = local Ollama / offline rules, exactly as before.</div>
     <div id="set-providers"></div>
+    <div id="set-no-api"></div>
     <div class="set-row">
       <div class="head"><b>🎙 ElevenLabs voice</b><span id="el-state" class="unlinked">NOT LINKED</span></div>
       <div class="set-note" style="margin-bottom:2px">Key from <b>elevenlabs.io</b>
@@ -602,6 +646,74 @@ input{font:inherit;color:var(--text)}
         <div><label>VOICE ID</label><input type="text" id="el-voice" autocomplete="off"></div>
       </div>
       <label class="set-check"><input type="checkbox" id="el-clear"> Remove saved ElevenLabs key</label>
+    </div>
+    <div id="set-messaging">
+      <h3 style="margin-top:18px">📱 FREE MESSAGING — WHATSAPP · TELEGRAM · PHONE ALERTS</h3>
+      <div class="set-note">Reminders and alerts go to every channel you set up.
+        All free. Secrets are saved <b>only in config.json on this PC</b> and
+        never shown again in full.</div>
+      <div class="set-row">
+        <div class="head">
+          <label class="set-check" style="margin:0"><input type="checkbox" id="wa-enabled">
+            <b>WhatsApp (CallMeBot)</b></label>
+          <span class="plan free">FREE</span>
+          <span id="wa-state" class="unlinked">NOT LINKED</span>
+          <button class="set-test" data-msg-test="whatsapp"
+            title="Save, then send one test WhatsApp message to your own number">Test</button>
+        </div>
+        <div class="set-meta">Messages to <b>your own number only</b> (text, one-way).
+          Setup: on <b>callmebot.com</b> see the current bot number, save it in
+          contacts, WhatsApp it <b>I allow callmebot to send me messages</b> —
+          it replies with your API key.</div>
+        <div class="cols">
+          <div><label>YOUR NUMBER (country code, no +)</label>
+            <input type="text" id="wa-phone" autocomplete="off" placeholder="923001234567"></div>
+          <div><label>CALLMEBOT API KEY</label>
+            <input type="password" id="wa-key" autocomplete="off" placeholder="Paste CallMeBot key"></div>
+        </div>
+        <label class="set-check"><input type="checkbox" id="wa-clear"> Remove saved number + key</label>
+      </div>
+      <div class="set-row">
+        <div class="head">
+          <label class="set-check" style="margin:0"><input type="checkbox" id="tg-enabled">
+            <b>Telegram bot</b></label>
+          <span class="plan free">FREE</span>
+          <span id="tg-state" class="unlinked">NOT LINKED</span>
+          <button class="set-test" data-msg-test="telegram"
+            title="Save, then send one test Telegram message">Test</button>
+        </div>
+        <div class="set-meta">Two-way: message the bot, JARVIS answers; voice notes
+          when ElevenLabs is linked. Setup: Telegram par <b>@BotFather</b> ko
+          <b>/newbot</b> bhejo, token yahan paste karo. Phir apne bot ko
+          <b>/start</b> bhejo — woh aap ka chat_id bata dega.</div>
+        <div class="cols">
+          <div><label>BOT TOKEN</label>
+            <input type="password" id="tg-token" autocomplete="off" placeholder="Paste BotFather token"></div>
+          <div><label>CHAT ID</label>
+            <input type="text" id="tg-chat" autocomplete="off" placeholder="e.g. 123456789"></div>
+        </div>
+        <label class="set-check"><input type="checkbox" id="tg-clear"> Remove saved bot token</label>
+      </div>
+      <div class="set-row">
+        <div class="head">
+          <label class="set-check" style="margin:0"><input type="checkbox" id="nt-enabled">
+            <b>Phone notifications (ntfy)</b></label>
+          <span class="plan free">FREE</span>
+          <span id="nt-state" class="unlinked">NOT LINKED</span>
+          <button class="set-test" data-msg-test="ntfy"
+            title="Save, then send one test phone notification">Test</button>
+        </div>
+        <div class="set-meta">Setup: phone par <b>ntfy</b> app install karo, ek
+          mushkil sa topic name subscribe karo (koi bhi wohi topic jaan le to
+          alerts parh sakta hai), wohi topic yahan likho.</div>
+        <div class="cols">
+          <div><label>TOPIC</label>
+            <input type="password" id="nt-topic" autocomplete="off" placeholder="e.g. jarvis-faizan-7x9k2"></div>
+          <div><label>SERVER</label>
+            <input type="text" id="nt-server" autocomplete="off" value="ntfy.sh"></div>
+        </div>
+        <label class="set-check"><input type="checkbox" id="nt-clear"> Remove saved topic</label>
+      </div>
     </div>
     <div id="set-result"></div>
     <div class="set-actions">
@@ -846,9 +958,11 @@ function renderOverview(st, mem){
         "EMERGENCY STOP" : "Optimal") : "—",
         st && st.security && st.security.emergency_stop ? "warn" : "good"],
   ];
-  $("#overview-rows").innerHTML = rows.map(([ic,name,sub,cls]) =>
-    `<div class="ov-row"><div class="ic">${ic}</div><div><b>${name}</b>
-     <small class="${cls}">${sub}</small></div></div>`).join("");
+  const targets = ["ai_core","memory","ai_core","agents","ai_core","ai_core"];
+  $("#overview-rows").innerHTML = rows.map(([ic,name,sub,cls],i) =>
+    `<button class="ov-row" data-section="${targets[i]}"><div class="ic">${ic}</div><div><b>${name}</b>
+     <small class="${cls}">${sub}</small></div></button>`).join("");
+  bindSections($("#overview-rows"));
 }
 function renderAgents(){
   const grid = $("#agent-grid");
@@ -878,10 +992,18 @@ function renderAgents(){
   const os = $("#os-agent-list");
   os.innerHTML = state.agents.length ? state.agents.map(a=>{
     const run = agentRunning(a.key);
-    return `<div class="os-agent ${run?"running":""}"><div class="ic">${AGENT_ICONS[a.key]||"🤖"}</div>
+    return `<button class="os-agent ${run?"running":""}" data-os-agent="${esc(a.key)}"
+      style="width:100%;text-align:left"><div class="ic">${AGENT_ICONS[a.key]||"🤖"}</div>
       <div><b>${esc(a.name)}</b><small>${esc(a.role)}</small></div>
-      <span class="st">${run ? "● Active" : "Standby"}</span></div>`;
+      <span class="st">${run ? "● Active" : "Standby"}</span></button>`;
   }).join("") : `<div class="empty">Backend not connected.</div>`;
+  $$("#os-agent-list [data-os-agent]").forEach(el =>
+    el.addEventListener("click", ()=>{
+      state.selectedAgent = el.dataset.osAgent;
+      $("#talk-input").placeholder = "Ask the " + el.querySelector("b").textContent + "…";
+      $("#talk-input").focus();
+      showReply(el.querySelector("b").textContent + " selected — type your task below.");
+    }));
   $("#os-agents-count").textContent = state.agents.length ? state.agents.length + " agents" : "";
 }
 function renderFeed(feed){
@@ -896,10 +1018,15 @@ function renderFeed(feed){
     const lvl = it.level === "warning" ? "warn" : it.level === "error" ? "error" : "";
     const when = it.time ? new Date(it.time*1000).toLocaleTimeString(undefined,
       {hour:"2-digit",minute:"2-digit"}) : "";
-    return `<div class="feed-item ${lvl}"><div class="ic">${icons[it.level]||"◎"}</div>
+    return `<button class="feed-item ${lvl}" data-feed-title="${esc(it.title)}"
+      data-feed-detail="${esc(it.detail)}"><div class="ic">${icons[it.level]||"◎"}</div>
       <div><b>${esc(it.title)}</b><small>${esc(it.detail)}</small></div>
-      <span class="tag">${esc(when)}</span></div>`;
+      <span class="tag">${esc(when)}</span></button>`;
   }).join("");
+  $$("#feed-list .feed-item").forEach(el =>
+    el.addEventListener("click", ()=>
+      showReply(el.dataset.feedTitle + (el.dataset.feedDetail ?
+        "\n" + el.dataset.feedDetail : ""))));
 }
 function fmtWhen(ts){
   const d = new Date(ts*1000), now = new Date();
@@ -935,10 +1062,12 @@ function renderLLM(st){
   }
   const connected = providers.filter(p=>p.connected).length;
   $("#llm-count").textContent = connected + " Connected";
-  grid.innerHTML = providers.slice(0,9).map(p =>
-    `<div class="llm-cell ${p.connected?"on":""}"><b>${esc(p.name)}${p.primary?" ★":""}</b>
-     <small>${p.connected ? "● " : ""}${esc(p.detail || (p.connected?"Connected":"Not linked"))}</small></div>`
+  grid.innerHTML = providers.slice(0,12).map(p =>
+    `<button class="llm-cell ${p.connected?"on":""}" title="Open API settings"><b>${esc(p.name)}${p.primary?" ★":""}</b>
+     <small>${p.connected ? "● " : ""}${esc(p.detail || (p.connected?"Connected":"Not linked"))}</small></button>`
   ).join("");
+  $$("#llm-grid .llm-cell").forEach(el =>
+    el.addEventListener("click", openSettings));
 }
 function renderStats(s){
   state.stats = s;
@@ -987,12 +1116,15 @@ function renderChips(st){
   $("#chip-row").innerHTML = defs.map(([name,role,ic,color])=>{
     const p = providers.find(x=>x.name===name);
     const on = !!(p && p.connected);
+    const link = on ? (p.via ? "● VIA " + p.via.toUpperCase() : "● CONNECTED")
+      : (p && p.no_public_api ? "NO PUBLIC API" : "NOT LINKED");
     return `<button class="ai-chip ${on?"on":""}" data-provider="${name}"
-      title="${on ? "Connected" : "Not linked"}">
+      title="${esc(on ? (p.detail || "Connected")
+        : (p && p.no_public_api ? "No public API" : "Not linked"))}">
       <div class="bot" style="color:${color};background:radial-gradient(circle at 42% 34%,${color}33,rgba(6,22,40,.9) 74%);
         box-shadow:0 0 14px ${color}55">${ic}</div>
       <b>${name}</b><small>${role}</small>
-      <div class="link">${on ? "● CONNECTED" : "NOT LINKED"}</div></button>`;
+      <div class="link">${link}</div></button>`;
   }).join("");
   $$("#chip-row .ai-chip").forEach(el => el.addEventListener("click", ()=>{
     $$("#chip-row .ai-chip").forEach(x=>x.classList.remove("selected"));
@@ -1001,12 +1133,14 @@ function renderChips(st){
     if(p && p.connected){
       showReply(el.dataset.provider + " is linked (" + (p.detail || "API model") +
         ") and answers as part of the JARVIS brain routing.");
-    } else if(el.dataset.provider === "Gemini"){
-      showReply("Gemini is not linked yet — paste a free Gemini key in Settings (⚙).");
+    } else if(p && p.no_public_api){
+      showReply(el.dataset.provider + ": " + (p.note ||
+        "No public API — use OpenRouter/Llama instead."));
       openSettings();
     } else {
-      showReply(el.dataset.provider + " is not linked to this JARVIS build — " +
-        "commands run on the attached brain (API model / Ollama / offline rules).");
+      showReply(el.dataset.provider + " is not linked yet — paste its API " +
+        "key in Settings (⚙). Free options: OpenRouter, Gemini, Groq.");
+      openSettings();
     }
     $("#ask-input").focus();
   }));
@@ -1103,6 +1237,8 @@ function renderStatus(st){
   label.textContent = ok ? "OPTIMAL" : "STOPPED";
   $("#orb-ver").textContent = "v" + (st.version || "—");
   $("#op-mode").textContent = String(st.mode || "assistant").replace("_"," ").toUpperCase() + " MODE";
+  $("#focus-btn").textContent = st.mode === "serious" ?
+    "⚡ Focus Mode: ON (tap to exit)" : "⚡ Focus Mode";
   $("#chip-network").textContent = (st.provider_label || "Offline rules") +
     (st.model ? " · " + st.model : "");
   $("#voice-state").textContent = st.mic ? "Listening…" :
@@ -1149,7 +1285,11 @@ function showReply(text){
 $("#reply-toast").addEventListener("click", ()=> $("#reply-toast").classList.remove("show"));
 async function sendCommand(text){
   text = (text || "").trim();
-  if(!text || state.busy) return;
+  if(!text) return;
+  if(state.busy){
+    showReply("Previous command is still running — wait for its reply, then try again.");
+    return;
+  }
   if(!hasBridge()){
     showReply("Backend not connected — open this HUD inside the JARVIS app " +
               "(pywebview) to run commands. This preview never invents replies.");
@@ -1180,6 +1320,7 @@ $$("[data-focus-talk]").forEach(el =>
   el.addEventListener("click", ()=>{
     const input = $("#talk-input");
     input.value = el.dataset.focusTalk; input.focus();
+    showReply("Type the task after the reminder text, then press Enter.");
   }));
 async function toggleMic(){
   if(!hasBridge()){ showReply("Backend not connected — microphone unavailable in preview."); return; }
@@ -1191,15 +1332,77 @@ async function toggleMic(){
 $("#mic-btn").addEventListener("click", toggleMic);
 $("#quick-voice").addEventListener("click", toggleMic);
 $("#focus-btn").addEventListener("click", async ()=>{
-  const res = await api("set_mode", "serious");
-  showReply(res && res.reply ? res.reply + " (Focus Mode)" :
-    "Backend not connected — mode unchanged.");
+  if(!hasBridge()){ showReply("Backend not connected — mode unchanged."); return; }
+  const next = state.status && state.status.mode === "serious" ? "assistant" : "serious";
+  const res = await api("set_mode", next);
+  showReply(res && res.reply ? res.reply :
+    "Mode change failed — backend did not confirm.");
   refreshAll();
 });
 $("#refresh-btn").addEventListener("click", refreshAll);
-$("#bell-btn").addEventListener("click", ()=>{
-  switchScreen("s1");
-  $("#area-feed").scrollIntoView({behavior:"smooth", block:"nearest"});
+$("#bell-btn").addEventListener("click", ()=> openSection("notifications"));
+$("#chip-location-btn").addEventListener("click", ()=>
+  showReply("Location is not set — no location backend is connected to this JARVIS build."));
+$("#chip-weather-btn").addEventListener("click", ()=>
+  showReply("Weather is not connected yet — no weather service is linked to this JARVIS build."));
+$$("[data-flow]").forEach(el => el.addEventListener("click", ()=>
+  showReply(el.dataset.flow === "inbox"
+    ? "Inbox is not connected — no mailbox is linked to this JARVIS build yet."
+    : "CRM is not connected — no CRM is linked to this JARVIS build yet.")));
+
+/* ============ sidebar sections ============ */
+const SECTION_TITLES = {ai_core:"AI Core", agents:"Agents", tasks:"Tasks",
+  calendar:"Calendar", memory:"Memory", conversations:"Conversations",
+  knowledge_base:"Knowledge Base", tools:"Tools & Skills",
+  workflows:"Workflows", notifications:"Notifications"};
+async function openSection(name){
+  $$(".nav-item[data-section]").forEach(n=>
+    n.classList.toggle("active", n.dataset.section === name));
+  $("#section-title").textContent = (SECTION_TITLES[name] || name).toUpperCase();
+  $("#section-sub").textContent = "";
+  $("#section-hint").textContent = "";
+  $("#section-rows").innerHTML = `<div class="empty">Loading ${esc(SECTION_TITLES[name] || name)}…</div>`;
+  $("#section-modal").style.display = "block";
+  if(!hasBridge()){
+    $("#section-rows").innerHTML = `<div class="empty"><b>Backend not connected.</b><br>
+      Open this HUD inside the JARVIS app to see real ${esc(SECTION_TITLES[name] || name)} data.
+      This preview never invents values.</div>`;
+    return;
+  }
+  const data = await api("get_section", name);
+  if(!data || data.ok === false){
+    $("#section-rows").innerHTML = `<div class="empty"><b>Could not load this section.</b><br>
+      ${esc((data && data.error) || "Backend did not reply.")}</div>`;
+    return;
+  }
+  $("#section-title").textContent = String(data.title || name).toUpperCase();
+  $("#section-sub").textContent = data.subtitle || "";
+  $("#section-hint").textContent = data.hint || "";
+  const rows = data.rows || [];
+  $("#section-rows").innerHTML = rows.length ? rows.map(r =>
+    `<div class="sec-row"><b>${esc(r.title)}</b>
+     ${r.detail ? `<p>${esc(r.detail)}</p>` : ""}
+     ${r.meta ? `<span class="meta">${esc(r.meta)}</span>` : ""}</div>`).join("")
+    : `<div class="empty"><b>${esc(data.empty || "Nothing here yet.")}</b></div>`;
+}
+function closeSection(){
+  $("#section-modal").style.display = "none";
+  $$(".nav-item[data-section]").forEach(n=> n.classList.remove("active"));
+}
+function bindSections(root){
+  (root || document).querySelectorAll("[data-section]").forEach(el=>{
+    if(el.dataset.sectionBound) return;
+    el.dataset.sectionBound = "1";
+    el.addEventListener("click", ()=> openSection(el.dataset.section));
+  });
+}
+bindSections(document);
+$("#section-close").addEventListener("click", closeSection);
+$("#section-modal").addEventListener("click", e=>{
+  if(e.target.id === "section-modal") closeSection();
+});
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape"){ closeSection(); closeSettings(); }
 });
 
 /* ============ screen switching ============ */
@@ -1215,6 +1418,7 @@ $$("[data-goto]").forEach(el =>
   el.addEventListener("click", ()=> switchScreen(el.dataset.goto)));
 /* deep-link for screenshots: #s2 / #s3 */
 if(["#s1","#s2","#s3"].includes(location.hash)) switchScreen(location.hash.slice(1));
+if(location.hash.startsWith("#section-")) openSection(location.hash.slice(9));
 
 /* ============ backend events / confirmations ============ */
 function logTerminal(text, level){
@@ -1261,11 +1465,25 @@ $("#confirm-no").addEventListener("click", ()=> resolveConfirm(false));
 const SET_DEFAULTS = {
   primary_provider:"openrouter", api_enabled:true,
   providers:[
-    {provider:"openrouter",label:"OpenRouter",base_url:"",model:"nvidia/nemotron-3-ultra-550b-a55b:free",key_hint:"",linked:false,primary:true},
-    {provider:"gemini",label:"Gemini",base_url:"",model:"gemma-4-31b-it",key_hint:"",linked:false,primary:false},
-    {provider:"groq",label:"Groq",base_url:"",model:"openai/gpt-oss-120b",key_hint:"",linked:false,primary:false},
+    {provider:"openrouter",label:"OpenRouter",base_url:"",model:"nvidia/nemotron-3-ultra-550b-a55b:free",plan:"FREE",key_site:"openrouter.ai/keys",note:"One key, many models (ChatGPT/Claude/Grok/DeepSeek/Llama…). Free (:free) models share ~50 requests/day; other models need paid credit.",key_hint:"",linked:false,primary:true},
+    {provider:"gemini",label:"Gemini",base_url:"",model:"gemma-4-31b-it",plan:"FREE",key_site:"aistudio.google.com/apikey",note:"Free tier with per-model daily quota.",key_hint:"",linked:false,primary:false},
+    {provider:"groq",label:"Groq",base_url:"",model:"openai/gpt-oss-120b",plan:"FREE",key_site:"console.groq.com/keys",note:"Free tier, rate-limited per model per day. Also hosts Meta Llama models.",key_hint:"",linked:false,primary:false},
+    {provider:"openai",label:"ChatGPT (OpenAI)",base_url:"",model:"gpt-4o-mini",plan:"PAID",key_site:"platform.openai.com/api-keys",note:"Paid API — ChatGPT Plus does not include API credit. gpt-4o-mini is the cheap default.",key_hint:"",linked:false,primary:false},
+    {provider:"anthropic",label:"Claude",base_url:"",model:"claude-haiku-4-5",plan:"PAID",key_site:"console.anthropic.com",note:"Paid API via Anthropic's OpenAI-compatibility endpoint. Haiku is the cheap/fast default.",key_hint:"",linked:false,primary:false},
+    {provider:"xai",label:"Grok (xAI)",base_url:"",model:"grok-4.3",plan:"PAID",key_site:"console.x.ai",note:"Paid API (xAI sometimes grants credits). grok-4.3 is the current value default.",key_hint:"",linked:false,primary:false},
+    {provider:"deepseek",label:"DeepSeek",base_url:"",model:"deepseek-chat",plan:"PAID · cheap",key_site:"platform.deepseek.com",note:"Paid but very cheap per token.",key_hint:"",linked:false,primary:false},
+    {provider:"perplexity",label:"Perplexity",base_url:"",model:"sonar",plan:"PAID",key_site:"perplexity.ai/settings/api",note:"Paid API. Sonar answers are search-grounded (looks at the web first).",key_hint:"",linked:false,primary:false},
+  ],
+  no_public_api:[
+    {provider:"copilot",label:"Copilot",note:"No public API — use OpenRouter instead (one key reaches ChatGPT/Claude/Grok/DeepSeek models)."},
+    {provider:"meta",label:"Meta AI",note:"No public API — Meta Llama models are reachable via OpenRouter (meta-llama/…) or Groq instead."},
   ],
   elevenlabs:{enabled:true,voice_id:"ZoiZ8fuDWInAcwPXaVeq",model_id:"eleven_flash_v2_5",key_hint:"",linked:false},
+  messaging:{
+    whatsapp:{enabled:true,phone_hint:"",key_hint:"",linked:false},
+    telegram:{enabled:true,token_hint:"",chat_id:"",linked:false},
+    ntfy:{enabled:true,topic_hint:"",server:"ntfy.sh",linked:false},
+  },
 };
 function setResult(text, cls){
   const el = $("#set-result");
@@ -1281,9 +1499,13 @@ function renderSettings(cfg){
             ${pr.primary ? "checked" : ""}> <b>${esc(pr.label)}</b>
           <span style="color:var(--dim);font-size:10px">PRIMARY</span>
         </label>
+        ${pr.plan ? `<span class="plan ${pr.plan.startsWith("FREE") ? "free" : "paid"}">${esc(pr.plan)}</span>` : ""}
         <span class="${pr.linked ? "linked" : "unlinked"}">
           ${pr.linked ? "● LINKED " + esc(pr.key_hint) : "NOT LINKED"}</span>
+        <button class="set-test" data-test="${esc(pr.provider)}"
+          title="Save, then send one tiny test request to ${esc(pr.label)}">Test</button>
       </div>
+      <div class="set-meta">${pr.key_site ? `Key: <b>${esc(pr.key_site)}</b> · ` : ""}${esc(pr.note || "")}</div>
       <div class="cols">
         <div><label>API KEY ${pr.linked ? "(saved — leave empty to keep)" : ""}</label>
           <input type="password" class="set-key" autocomplete="off"
@@ -1294,6 +1516,14 @@ function renderSettings(cfg){
       ${pr.linked ? `<label class="set-check"><input type="checkbox" class="set-clear">
         Remove saved ${esc(pr.label)} key</label>` : ""}
     </div>`).join("");
+  $$("#set-providers .set-test").forEach(el =>
+    el.addEventListener("click", ()=> testProvider(el.dataset.test)));
+  $("#set-no-api").innerHTML = (cfg.no_public_api || []).map(pr => `
+    <div class="set-row">
+      <div class="head"><b>${esc(pr.label)}</b>
+        <span class="plan">NO PUBLIC API</span></div>
+      <div class="set-meta">${esc(pr.note)}</div>
+    </div>`).join("");
   const el = cfg.elevenlabs || {};
   $("#el-state").textContent = el.linked ? "● LINKED " + (el.key_hint || "") : "NOT LINKED";
   $("#el-state").className = el.linked ? "linked" : "unlinked";
@@ -1301,6 +1531,31 @@ function renderSettings(cfg){
   $("#el-key").placeholder = el.linked ? "Saved " + (el.key_hint || "") : "Paste ElevenLabs key";
   $("#el-voice").value = el.voice_id || "";
   $("#el-clear").checked = false;
+  const msg = cfg.messaging || SET_DEFAULTS.messaging;
+  const wa = msg.whatsapp || {}, tg = msg.telegram || {}, nt = msg.ntfy || {};
+  $("#wa-enabled").checked = wa.enabled !== false;
+  $("#wa-state").textContent = wa.linked
+    ? "● LINKED " + (wa.phone_hint || "") + " " + (wa.key_hint || "") : "NOT LINKED";
+  $("#wa-state").className = wa.linked ? "linked" : "unlinked";
+  $("#wa-phone").value = "";
+  $("#wa-phone").placeholder = wa.linked ? "Saved " + (wa.phone_hint || "") : "923001234567";
+  $("#wa-key").value = "";
+  $("#wa-key").placeholder = wa.linked ? "Saved " + (wa.key_hint || "") : "Paste CallMeBot key";
+  $("#wa-clear").checked = false;
+  $("#tg-enabled").checked = tg.enabled !== false;
+  $("#tg-state").textContent = tg.linked ? "● LINKED " + (tg.token_hint || "") : "NOT LINKED";
+  $("#tg-state").className = tg.linked ? "linked" : "unlinked";
+  $("#tg-token").value = "";
+  $("#tg-token").placeholder = tg.linked ? "Saved " + (tg.token_hint || "") : "Paste BotFather token";
+  $("#tg-chat").value = tg.chat_id || "";
+  $("#tg-clear").checked = false;
+  $("#nt-enabled").checked = nt.enabled !== false;
+  $("#nt-state").textContent = nt.linked ? "● LINKED " + (nt.topic_hint || "") : "NOT LINKED";
+  $("#nt-state").className = nt.linked ? "linked" : "unlinked";
+  $("#nt-topic").value = "";
+  $("#nt-topic").placeholder = nt.linked ? "Saved " + (nt.topic_hint || "") : "e.g. jarvis-faizan-7x9k2";
+  $("#nt-server").value = (nt.server || "ntfy.sh").replace(/^https?:\/\//, "");
+  $("#nt-clear").checked = false;
 }
 async function openSettings(){
   $("#settings-modal").style.display = "grid";
@@ -1332,6 +1587,28 @@ function collectSettings(){
       voice_id: $("#el-voice").value.trim(),
       clear_key: $("#el-clear").checked,
     },
+    messaging: {
+      whatsapp: {
+        enabled: $("#wa-enabled").checked,
+        phone: $("#wa-phone").value.trim(),
+        api_key: $("#wa-key").value.trim(),
+        clear_phone: $("#wa-clear").checked,
+        clear_key: $("#wa-clear").checked,
+      },
+      telegram: {
+        enabled: $("#tg-enabled").checked,
+        bot_token: $("#tg-token").value.trim(),
+        chat_id: $("#tg-chat").value.trim(),
+        clear_token: $("#tg-clear").checked,
+      },
+      ntfy: {
+        enabled: $("#nt-enabled").checked,
+        topic: $("#nt-topic").value.trim(),
+        server: (()=>{ const s = $("#nt-server").value.trim() || "ntfy.sh";
+          return /^https?:\/\//.test(s) ? s : "https:" + "//" + s; })(),
+        clear_topic: $("#nt-clear").checked,
+      },
+    },
   };
 }
 $("#settings-btn").addEventListener("click", openSettings);
@@ -1340,29 +1617,42 @@ $("#set-close").addEventListener("click", closeSettings);
 $("#settings-modal").addEventListener("click", e=>{
   if(e.target.id === "settings-modal") closeSettings();
 });
-$("#set-save").addEventListener("click", async ()=>{
-  if(!hasBridge()){ setResult("Backend not connected — keys cannot be saved in preview.", "bad"); return; }
+async function saveSettings(){
+  if(!hasBridge()){ setResult("Backend not connected — keys cannot be saved in preview.", "bad"); return null; }
   setResult("Saving…");
   const res = await api("save_settings", collectSettings());
   if(res && res.ok){
     renderSettings(res.settings || SET_DEFAULTS);
+    refreshAll();
+    return res;
+  }
+  setResult((res && res.error) || "Save failed.", "bad");
+  return null;
+}
+$("#set-save").addEventListener("click", async ()=>{
+  const res = await saveSettings();
+  if(res){
     const brain = res.brain || {};
     setResult("Saved to config.json on this PC. Active brain: " +
       (brain.label || "Offline rules") + (brain.model ? " · " + brain.model : "") +
-      ". Use Test connection to prove the key works.", "ok");
-    refreshAll();
-  } else {
-    setResult((res && res.error) || "Save failed.", "bad");
+      ". Use Test to prove a key works.", "ok");
   }
 });
+async function testProvider(name){
+  const res = await saveSettings();   /* pasted key must be saved to test it */
+  if(res) runConnectionTest(name);
+}
 async function runConnectionTest(kind){
   if(!hasBridge()){ setResult("Backend not connected — cannot test in preview.", "bad"); return; }
-  setResult("Testing… (save first if you just pasted a key)");
+  setResult("Testing… one tiny request to the provider.");
   const res = await api("test_connection", kind);
   if(res && res.ok){
     setResult(kind === "elevenlabs"
       ? "ElevenLabs OK — voice " + (res.voice_name || res.voice_id || "") +
         " reachable in " + res.latency_ms + " ms."
+      : ["whatsapp","telegram","ntfy"].includes(kind)
+      ? (res.label || kind) + " OK — test message bhej diya, phone check karo (" +
+        res.latency_ms + " ms)."
       : "Connection OK — " + (res.label || res.provider) + " · " + res.model +
         " answered in " + res.latency_ms + " ms.", "ok");
   } else {
@@ -1371,7 +1661,17 @@ async function runConnectionTest(kind){
 }
 $("#set-test-api").addEventListener("click", ()=> runConnectionTest("api"));
 $("#set-test-voice").addEventListener("click", ()=> runConnectionTest("elevenlabs"));
-if(location.hash === "#settings") openSettings();
+$$("[data-msg-test]").forEach(el =>
+  el.addEventListener("click", async ()=>{
+    const res = await saveSettings();  /* pasted secret must be saved to test it */
+    if(res) runConnectionTest(el.dataset.msgTest);
+  }));
+if(location.hash.startsWith("#settings")){
+  openSettings().then(()=>{
+    if(location.hash === "#settings-messaging")
+      $("#set-messaging").scrollIntoView();
+  });
+}
 
 /* ============ boot ============ */
 let terminalSeeded = false;

@@ -34,6 +34,36 @@
           "base_url": "https://api.groq.com/openai/v1",
           "model": "openai/gpt-oss-120b",
           "api_key": ""
+        },
+        {
+          "provider": "openai",
+          "base_url": "https://api.openai.com/v1",
+          "model": "gpt-4o-mini",
+          "api_key": ""
+        },
+        {
+          "provider": "anthropic",
+          "base_url": "https://api.anthropic.com/v1/",
+          "model": "claude-haiku-4-5",
+          "api_key": ""
+        },
+        {
+          "provider": "xai",
+          "base_url": "https://api.x.ai/v1",
+          "model": "grok-4.3",
+          "api_key": ""
+        },
+        {
+          "provider": "deepseek",
+          "base_url": "https://api.deepseek.com/v1",
+          "model": "deepseek-chat",
+          "api_key": ""
+        },
+        {
+          "provider": "perplexity",
+          "base_url": "https://api.perplexity.ai",
+          "model": "sonar",
+          "api_key": ""
         }
       ]
     }
@@ -57,6 +87,11 @@
       "similarity_boost": 0.75,
       "timeout_seconds": 30
     }
+  },
+  "messaging": {
+    "whatsapp": { "enabled": true, "phone": "", "api_key": "" },
+    "telegram": { "enabled": true, "bot_token": "", "chat_id": "" },
+    "ntfy": { "enabled": true, "topic": "", "server": "https://ntfy.sh" }
   },
   "security": {
     "require_confirmation_destructive": true,

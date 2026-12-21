@@ -7,7 +7,9 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-ROOT = Path(__file__).resolve().parent.parent
+from .paths import app_root
+
+ROOT = app_root()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories (

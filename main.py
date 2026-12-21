@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(ROOT))
 
 from jarvis import APP_NAME, __version__  # noqa: E402
 from jarvis.config import CONFIG_PATH, Config  # noqa: E402
@@ -27,7 +28,9 @@ from jarvis import deps  # noqa: E402
 def ensure_config() -> None:
     if CONFIG_PATH.exists():
         return
-    example = ROOT / "config.example.json"
+    from jarvis.paths import resource_root
+
+    example = resource_root() / "config.example.json"
     if example.exists():
         shutil.copy2(example, CONFIG_PATH)
     else:
@@ -53,8 +56,12 @@ def check() -> int:
         for name, info in provider_status(Config()).items():
             if name == "custom" and not info["linked"]:
                 continue
-            state = f"linked {info['key_hint']} · {info['model']}" if info["linked"] \
-                else "not linked (no key in config.json)"
+            if info.get("no_public_api") and not info["linked"]:
+                print(f"  {info['label']}: {info['note']}")
+                continue
+            via = f" via {info['via']}" if info.get("via") else ""
+            state = f"linked {info['key_hint']} · {info['model']}{via}" \
+                if info["linked"] else "not linked (no key in config.json)"
             print(f"  {info['label']}: {state}")
     except Exception as exc:  # noqa: BLE001
         print(f"  unavailable: {exc}")
@@ -65,6 +72,17 @@ def check() -> int:
         info = TextToSpeech(Config(), State()).elevenlabs_status()
         print("  linked " + info["key_hint"] + f" · voice {info['voice_id']}"
               if info["linked"] else "  not linked (no key in config.json)")
+    except Exception as exc:  # noqa: BLE001
+        print(f"  unavailable: {exc}")
+    print("\nFree messaging (secrets masked):")
+    try:
+        from jarvis.messaging import Messaging
+        for name, info in Messaging(Config()).channel_status().items():
+            hint = info.get("key_hint") or info.get("token_hint") \
+                or info.get("topic_hint") or ""
+            print(f"  {name}: " + (f"linked {hint}" if info["linked"]
+                                   else "not set up (Settings)")
+                  + ("" if info["enabled"] else " [turned off]"))
     except Exception as exc:  # noqa: BLE001
         print(f"  unavailable: {exc}")
     print("\nVosk STT:")

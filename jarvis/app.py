@@ -18,6 +18,7 @@ from .market import MarketEngine
 from .marketing import MarketingAssistant
 from .media import MediaAssistant
 from .memory import MemoryManager
+from .messaging import Messaging
 from .pc.operations import PCOperations
 from .product import ProductHunter
 from .research import ResearchEngine
@@ -53,6 +54,14 @@ class JarvisApp:
         self.marketing = MarketingAssistant(self.brain, self.research)
         self.calendar = CalendarManager(self.db, self.state, self.brain)
         self.communication = Communication(self.config, self.db, self.state, self.security, self.brain)
+        # Free messaging to Faizan's own phone. Telegram polling starts
+        # only when enabled + token set; otherwise zero network activity.
+        self.messaging = Messaging(
+            self.config, self.state, self.db,
+            process_fn=lambda text, source="telegram": self.process(text, source=source),
+            voice_fn=self.tts.synthesize)
+        self.communication.messaging = self.messaging
+        self.messaging.start()
         self.self_improve = SelfImprovement(self.db, self.state, self.security)
         self.media = MediaAssistant(self.config, self.db, self.state)
 
@@ -74,6 +83,18 @@ class JarvisApp:
             self.db.log(
                 str(event.get("level", "info")), "event", str(event.get("message", "")), approved=True
             )
+        elif event["type"] == "notification":
+            # Reminders/alerts also go to enabled phone channels (once,
+            # in a thread so the calendar loop never blocks on network).
+            # No channel configured = PC notification only, as before.
+            messaging = getattr(self, "messaging", None)
+            if messaging is not None and messaging.any_enabled():
+                import threading
+                threading.Thread(
+                    target=messaging.notify,
+                    args=(str(event.get("title", "J.A.R.V.I.S.")),
+                          str(event.get("message", ""))),
+                    daemon=True, name="jarvis-notify-fanout").start()
         elif event["type"] == "task_result":
             result = str(event.get("result", ""))
             self.state.add_history(str(event.get("task", "")), result, source="task")
@@ -92,6 +113,7 @@ class JarvisApp:
             "ffmpeg": self.media.ffmpeg is not None,
             "mic": self.state.mic_enabled,
             "mode": self.state.mode,
+            "messaging": self.messaging.channel_status(),
         })
         return ai
 
@@ -194,6 +216,9 @@ class JarvisApp:
             "web_search": lambda: self._search_text(intent.get("query", "")),
             "research": lambda: self.research.report(intent.get("topic", "")),
             "meeting_notes": lambda: self.calendar.meeting_assist(intent.get("raw", "meeting notes")),
+            "send_whatsapp": lambda: self._send_channel("whatsapp", intent.get("text", "")),
+            "send_telegram": lambda: self._send_channel("telegram", intent.get("text", "")),
+            "send_ntfy": lambda: self._send_channel("ntfy", intent.get("text", "")),
         }
         handler = handlers.get(name)
         if handler:
@@ -294,6 +319,7 @@ class JarvisApp:
             "• analyze AAPL • paper trade 2 BTC • run command systeminfo\n"
             "• remember X is Y • show my memory • list agents • ask coding agent <task>\n"
             "• switch to serious mode • switch to pc operator mode • emergency stop\n"
+            "whatsapp par bhejo: <message> - telegram par bhejo: <message> - phone par notification bhejo: <message> (free, setup in Settings)\n"
             "Voice: 'jarvis' wake word, 'stop listening', 'stop speaking' (needs Vosk model)."
         )
 
@@ -302,6 +328,17 @@ class JarvisApp:
         if not hits:
             return "Web search unavailable — no results retrieved. No sources will be invented."
         return f"Search results for '{query}':\n{self.research.sources_text(hits)}"
+
+    def _send_channel(self, channel: str, text: str) -> str:
+        text = (text or "").strip()
+        if not text:
+            return "Message khaali hai, Sir — kya bhejun?"
+        result = self.messaging.send_channel(channel, text)
+        label = {"whatsapp": "WhatsApp", "telegram": "Telegram",
+                 "ntfy": "Phone notification"}.get(channel, channel)
+        if result.get("ok"):
+            return f"{label} par message bhej diya, Sir."
+        return f"{label} par message nahi gaya: {result.get('error', 'unknown error')}"
 
     def _stop_speaking(self) -> str:
         self.tts.stop()
@@ -312,6 +349,7 @@ class JarvisApp:
         return "EMERGENCY STOP: all autonomous actions halted."
 
     def shutdown(self) -> None:
+        self.messaging.stop()
         self.voice.stop()
         self.tts.stop()
         self.db.close()

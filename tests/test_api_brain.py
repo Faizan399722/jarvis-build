@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from jarvis.ai.api_client import (  # noqa: E402
-    ApiClient, ApiError, mask_key, provider_status, targets_from_config)
+    NO_PUBLIC_API, PRESET_ORDER, PROVIDERS, ApiClient, ApiError, mask_key,
+    provider_status, target_for_provider, targets_from_config)
 from jarvis.ai.brain import Brain  # noqa: E402
 from jarvis.ai.ollama_client import OllamaClient  # noqa: E402
 from jarvis.config import Config  # noqa: E402
@@ -424,6 +425,164 @@ class SettingsBridgeTests(MockServerCase):
         for marker in ("settings-modal", "get_settings", "save_settings",
                        "test_connection", "reply_token", "ElevenLabs voice",
                        "Test connection"):
+            self.assertIn(marker, html, marker)
+        self.assertNotIn("https://", html)
+
+
+class ProviderPresetTests(MockServerCase):
+    def test_preset_registry_shape_and_defaults(self):
+        self.assertEqual(PRESET_ORDER, (
+            "openrouter", "gemini", "groq", "openai", "anthropic",
+            "xai", "deepseek", "perplexity"))
+        for name in PRESET_ORDER:
+            known = PROVIDERS[name]
+            self.assertTrue(known["base_url"].startswith("https://"), name)
+            self.assertTrue(known["model"], name)
+            self.assertTrue(known["plan"], name)
+            self.assertTrue(known["key_site"], name)
+            self.assertTrue(known["note"], name)
+        self.assertEqual(PROVIDERS["openai"]["base_url"],
+                         "https://api.openai.com/v1")
+        self.assertEqual(PROVIDERS["openai"]["model"], "gpt-4o-mini")
+        self.assertEqual(PROVIDERS["anthropic"]["base_url"],
+                         "https://api.anthropic.com/v1/")
+        self.assertEqual(PROVIDERS["anthropic"]["model"], "claude-haiku-4-5")
+        self.assertEqual(PROVIDERS["xai"]["base_url"], "https://api.x.ai/v1")
+        self.assertEqual(PROVIDERS["deepseek"]["base_url"],
+                         "https://api.deepseek.com/v1")
+        self.assertEqual(PROVIDERS["deepseek"]["model"], "deepseek-chat")
+        self.assertEqual(PROVIDERS["perplexity"]["base_url"],
+                         "https://api.perplexity.ai")
+        self.assertEqual(PROVIDERS["perplexity"]["model"], "sonar")
+        for name in ("openrouter", "gemini", "groq"):
+            self.assertEqual(PROVIDERS[name]["plan"], "FREE", name)
+        for name in ("openai", "anthropic", "xai", "perplexity"):
+            self.assertTrue(PROVIDERS[name]["plan"].startswith("PAID"), name)
+        # Copilot / Meta AI: no preset, no fake connect — honest note only.
+        self.assertNotIn("copilot", PROVIDERS)
+        self.assertNotIn("meta", PROVIDERS)
+        self.assertIn("No public API", NO_PUBLIC_API["copilot"]["note"])
+        self.assertIn("No public API", NO_PUBLIC_API["meta"]["note"])
+
+    def test_new_preset_routing_with_mock_server(self):
+        # Claude primary fails, ChatGPT fallback answers — order preserved.
+        self.config.set("ai", "api", {
+            "enabled": True, "provider": "anthropic", "base_url": self.base,
+            "model": "fail-model", "api_key": SECRET, "fallbacks": [
+                {"provider": "openai", "base_url": self.base,
+                 "model": "gpt-4o-mini", "api_key": SECRET},
+                {"provider": "deepseek", "base_url": self.base,
+                 "model": "deepseek-chat", "api_key": ""},
+            ]})
+        targets = targets_from_config(self.config)
+        self.assertEqual([t.provider for t in targets],
+                         ["anthropic", "openai"])  # empty DeepSeek key skipped
+        result = ApiClient(self.config).chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(result.provider, "openai")
+        self.assertEqual(result.text, "mock answer")
+        self.assertEqual([r["payload"]["model"]
+                          for r in MockApiHandler.requests],
+                         ["fail-model", "gpt-4o-mini"])
+        self.assertIsNotNone(target_for_provider(self.config, "anthropic"))
+        self.assertIsNone(target_for_provider(self.config, "deepseek"))
+
+    def test_via_openrouter_brand_honesty(self):
+        self.set_api(model="anthropic/claude-sonnet-4-5")
+        status = provider_status(self.config)
+        self.assertTrue(status["anthropic"]["linked"])
+        self.assertEqual(status["anthropic"]["via"], "OpenRouter")
+        self.assertFalse(status["openai"]["linked"])
+        self.assertFalse(status["copilot"]["linked"])
+        self.assertTrue(status["copilot"]["no_public_api"])
+        self.set_api(model="meta-llama/llama-4-maverick:free")
+        status = provider_status(self.config)
+        self.assertTrue(status["meta"]["linked"])
+        self.assertEqual(status["meta"]["via"], "OpenRouter")
+        self.assertFalse(status["anthropic"]["linked"])
+
+
+class PresetSettingsTests(MockServerCase):
+    def make_bridge(self):
+        state = State()
+        brain = Brain(self.config, FakeOllama(), state)
+        app = SimpleNamespace(
+            config=self.config, state=state, brain=brain,
+            tts=TextToSpeech(self.config, state),
+            status=lambda: brain.status(),
+            process=lambda *a, **k: "ok",
+        )
+        return JarvisBridge(app)
+
+    def payload(self):
+        providers = []
+        for name in PRESET_ORDER:
+            row = {"provider": name, "base_url": "", "model": "",
+                   "api_key": ""}
+            if name in ("anthropic", "deepseek"):
+                row.update(base_url=self.base, api_key=SECRET)
+            providers.append(row)
+        return {"primary_provider": "anthropic", "providers": providers,
+                "elevenlabs": {"api_key": "", "voice_id": ""}}
+
+    def test_save_get_masked_new_providers(self):
+        bridge = self.make_bridge()
+        result = bridge.save_settings(self.payload())
+        self.assertTrue(result["ok"], result)
+        self.assertNotIn(SECRET, json.dumps(result))
+        settings = bridge.get_settings()
+        self.assertEqual(settings["primary_provider"], "anthropic")
+        self.assertEqual([p["provider"] for p in settings["providers"]],
+                         list(PRESET_ORDER))
+        by_name = {p["provider"]: p for p in settings["providers"]}
+        self.assertTrue(by_name["anthropic"]["linked"])
+        self.assertTrue(by_name["anthropic"]["primary"])
+        self.assertEqual(by_name["anthropic"]["key_hint"], "••••9876")
+        self.assertEqual(by_name["anthropic"]["plan"], "PAID")
+        self.assertEqual(by_name["openai"]["model"], "gpt-4o-mini")
+        self.assertEqual(by_name["perplexity"]["key_site"],
+                         "perplexity.ai/settings/api")
+        self.assertFalse(by_name["xai"]["linked"])
+        self.assertEqual(
+            [p["provider"] for p in settings["no_public_api"]],
+            ["copilot", "meta"])
+        saved = json.loads((Path(self.tmp.name) / "config.json").read_text())
+        self.assertEqual(saved["ai"]["api"]["provider"], "anthropic")
+        self.assertEqual(
+            [f["provider"] for f in saved["ai"]["api"]["fallbacks"]],
+            [n for n in PRESET_ORDER if n != "anthropic"])
+
+    def test_per_provider_test_connection(self):
+        bridge = self.make_bridge()
+        bridge.save_settings(self.payload())
+        result = bridge.test_connection("deepseek")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["provider"], "deepseek")
+        self.assertNotIn(SECRET, json.dumps(result))
+        no_key = bridge.test_connection("xai")
+        self.assertFalse(no_key["ok"])
+        self.assertIn("No Grok", no_key["error"])
+        no_api = bridge.test_connection("copilot")
+        self.assertFalse(no_api["ok"])
+        self.assertIn("No public API", no_api["error"])
+
+    def test_status_rows_and_hud_preset_markers(self):
+        bridge = self.make_bridge()
+        bridge.save_settings(self.payload())
+        rows = {p["name"]: p for p in bridge.get_status()["providers"]}
+        self.assertTrue(rows["Claude"]["connected"])
+        self.assertTrue(rows["DeepSeek"]["connected"])
+        self.assertFalse(rows["ChatGPT"]["connected"])
+        self.assertFalse(rows["Copilot"]["connected"])
+        self.assertEqual(rows["Copilot"]["detail"], "No public API")
+        self.assertEqual(rows["Meta AI"]["detail"], "No public API")
+        html = hud_html()
+        for marker in ("ChatGPT (OpenAI)", "gpt-4o-mini", "claude-haiku-4-5",
+                       "grok-4.3", "deepseek-chat", "sonar",
+                       "platform.openai.com/api-keys", "console.anthropic.com",
+                       "console.x.ai", "platform.deepseek.com",
+                       "perplexity.ai/settings/api", "NO PUBLIC API",
+                       "No public API", "testProvider", "set-test",
+                       "VIA "):
             self.assertIn(marker, html, marker)
         self.assertNotIn("https://", html)
 

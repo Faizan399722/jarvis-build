@@ -17,7 +17,7 @@ Legend:
 ## AI Brain
 | Feature | Status | Notes |
 |---|---|---|
-| Cloud API brain | Implemented + optional | OpenRouter / Gemini / Groq / custom OpenAI-compatible; user pastes own key in Settings or config.json |
+| Cloud API brain | Implemented + optional | Presets: OpenRouter/Gemini/Groq (free tiers) + ChatGPT/Claude/Grok/DeepSeek/Perplexity (paid) + custom OpenAI-compatible; user pastes own key in Settings or config.json; Copilot/Meta AI have no public API (Llama via OpenRouter/Groq) |
 | Streaming replies | Implemented | API (and Ollama) tokens stream into the HUD as they arrive |
 | Brain fallback chain | Implemented | API primary → API fallbacks → Ollama → offline rules; quota/outage falls through |
 | Local LLM conversation | Implemented + optional | Ollama + Qwen 2.5 3B / 0.5B fallback |
@@ -37,6 +37,15 @@ Legend:
 | Interrupt/stop commands | Implemented | "stop listening", "stop speaking" |
 | Rate/volume controls | Implemented | Config + UI |
 | Mic indicator & privacy control | Implemented | Header, sidebar, toggles |
+
+## Free Messaging (own phone)
+| Feature | Status | Notes |
+|---|---|---|
+| WhatsApp alerts (CallMeBot) | Integration structure | Free; own number only, text, one-way; key from CallMeBot bot, paste in Settings |
+| Telegram bot (two-way) | Integration structure | Free; @BotFather token + chat_id in Settings; commands answered on Telegram, ElevenLabs voice notes; only configured chat_id |
+| Phone notifications (ntfy) | Integration structure | Free; ntfy app + hard-to-guess topic in Settings |
+| Reminder/alert fan-out | Implemented | Calendar reminders go to PC + every enabled phone channel |
+| Unofficial WhatsApp automation | Not included by design | No Baileys/whatsapp-web.js — ban risk to Faizan's number |
 
 ## PC Operations
 | Feature | Status | Notes |
@@ -115,5 +124,5 @@ Legend:
 ## Interfaces & integrations summary
 - Fully working now: dashboards, commands, files, memory, agents, research, market math, paper trades, calendar, media (with tools), security and self-improvement.
 - Needs free installs: LLM (Ollama), voice (Vosk), OCR (Tesseract), media (FFmpeg), automation (pyautogui), market data (yfinance).
-- Needs your credentials/accounts: API brain keys (OpenRouter/Gemini/Groq free tiers), ElevenLabs voice key, Google Calendar, SMS/calling providers.
+- Needs your credentials/accounts: API brain keys (OpenRouter/Gemini/Groq free tiers; ChatGPT/Claude/Grok/DeepSeek/Perplexity paid), ElevenLabs voice key, Google Calendar, SMS/calling providers.
 - Deliberately excluded: real-money trading, covert surveillance, permission bypass.

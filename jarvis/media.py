@@ -11,7 +11,9 @@ from .config import Config
 from .db import Database
 from .state import State
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from .paths import app_root
+
+ROOT = app_root()
 MEDIA_OUT = ROOT / "media_output"
 
 try:
