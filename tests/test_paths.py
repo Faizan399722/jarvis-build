@@ -14,16 +14,16 @@ class TestPaths(unittest.TestCase):
         self.assertEqual(app_root(frozen=False), ROOT)
 
     def test_frozen_app_root_is_exe_folder_not_temp(self):
-        exe = Path("/home/faizan/Desktop/JARVIS/JARVIS.exe")
+        exe = Path(Path.cwd().anchor) / "faizan" / "Desktop" / "JARVIS" / "JARVIS.exe"
         self.assertEqual(
             app_root(frozen=True, executable=exe),
-            Path("/home/faizan/Desktop/JARVIS"),
+            Path(Path.cwd().anchor) / "faizan" / "Desktop" / "JARVIS",
         )
 
     def test_resource_root_uses_meipass_when_bundled(self):
         self.assertEqual(
-            resource_root(meipass="/tmp/_MEI123"),
-            Path("/tmp/_MEI123"),
+            resource_root(meipass=str(Path(Path.cwd().anchor) / "tmp" / "_MEI123")),
+            Path(Path.cwd().anchor) / "tmp" / "_MEI123",
         )
 
     def test_resource_root_source_is_project_root(self):
